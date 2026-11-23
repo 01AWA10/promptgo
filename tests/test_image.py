@@ -64,6 +64,12 @@ class IntentTestCase(unittest.TestCase):
     def test_diagram_is_not_image(self):
         self.assertNotEqual(analyze("画个流程图说明下单流程").intent, "image")
 
+    def test_compound_scene_product_is_image(self):
+        """灰度反馈样本：「概念场景图」不含连续的「概念图」，曾漏判为 general。"""
+        for text in ("做一张无人农场概念场景图，21:9，清晨薄雾",
+                     "做一张雨林场景图，宽幅"):
+            self.assertEqual(analyze(text).intent, "image", text)
+
     def test_analysis_image_absent_for_text_intent(self):
         data = analyze("帮我写一段新能源汽车文案").as_dict()
         self.assertNotIn("image", data)

@@ -1,10 +1,10 @@
-# PromptGo v1.3.0 发布说明（词表扩容 + 分支下沉）
+# PromptGo v1.3.1 发布说明（词表扩容 + 分支下沉 + 意图修复）
 
-> 2026-11-20 · 版本唯一来源 `engine.__version__`，组件 `VERSION` 与之同步（有测试守） · 上一版 v1.1.0
+> 2026-11-23 · 版本唯一来源 `engine.__version__`，组件 `VERSION` 与之同步（有测试守） · 上一版 v1.1.0
 >
-> v1.3.0 = v1.2.0（11-17 图像提示词）+ v1.2.1（11-18 交付热修，§4.1）+ v1.2.2（11-19 演示页拆入口，§4.2）
-> + v1.2.3（11-19 演示页任务分支，§4.3）+ v1.3.0（11-20 词表扩至 325、分支下沉进组件，§4.4）。
-> 接口字段未变，升级只需覆盖 `server/` 与 `web/`。
+> v1.3.1 = v1.2.0（11-17 图像提示词）+ v1.2.1（11-18 交付热修，§4.1）+ v1.2.2（11-19 演示页拆入口，§4.2）
+> + v1.2.3（11-19 演示页任务分支，§4.3）+ v1.3.0（11-20 词表扩至 325、分支下沉进组件，§4.4）
+> + v1.3.1（11-23 修复「概念场景图」意图漏判，§4.5）。接口字段未变，升级只需覆盖 `server/` 与 `web/`。
 
 ## 1. 一句话
 
@@ -38,15 +38,15 @@
 | 形态 | 状态 | 产物 |
 | --- | --- | --- |
 | A 源码 + Python | ✅ 本版主交付 | `server/` `web/` `start.bat` `start.sh` |
-| C zipapp | ✅ 已打并验启动 | `dist/promptgo.pyz`（82,618 B）+ `dist/web/` |
-| B 单文件 exe | ✅ 已打并实测 | `dist/promptgo.exe`（8,119,300 B / 7.7 MB，含 `web/`）；未签名，目标机若启用 WDAC/AppLocker 仍可能被拦 |
+| C zipapp | ✅ 已打并验启动 | `dist/promptgo.pyz`（82,693 B）+ `dist/web/` |
+| B 单文件 exe | ✅ 已打并实测 | `dist/promptgo.exe`（8,119,527 B / 7.7 MB，含 `web/`）；未签名，目标机若启用 WDAC/AppLocker 仍可能被拦 |
 
 **校验值（SHA-256）**
 
 ```
-promptgo.pyz              82,618 B  20fa596a0b33614a5150ba45559011832b3060c730e2a3097319300e58e09d03
-web/prompt-enhancer.js    43,029 B  cf6469223ed9c115124bb0b1ee0e436d1efc980f875bcf8d47dba88f4a086425
-dist/promptgo.exe      8,119,300 B  b449b91d517f1da819d6cddb5a89c8b25d9d3110b23d1ba0ab4187f9819ac527
+promptgo.pyz              82,693 B  68ce01cc4f6ab5ca976e4d3da7120325a2276600534dfbc0a882da099a85dd80
+web/prompt-enhancer.js    43,029 B  9ce974aa06ce44693a1df2c3fd5ecce93a34f52cb280d2ece384dda3fc4dbb41
+dist/promptgo.exe      8,119,527 B  5d4fe804f55328c53ed3386bc11c1c65acfa5f67a62eef52aa04382fef7ec902
 ```
 
 发布包不含 `logs/`、`dist/`、`.git/`；`dist/` 已在 `.gitignore` 中。
@@ -101,12 +101,24 @@ v1.2.3 时分支由演示页通过 Shadow DOM 控制，**v1.3.0 已下沉进组�
 
 注意：`image_styles` 仍是「前 N 条」截断，新增风格只有落在前 17 位才会出现在 chips；再往下扩词需要同时调上限或改懒加载。
 
+### 4.5 v1.3.1 的内容：修复「概念场景图」意图漏判（2026-11-23）
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | `做一张无人农场概念场景图，21:9，清晨薄雾` 被识别为 `general`，输出文本提示词而非图像提示词 |
+| 根因 | 产物词表只有「概念图」，「概念场景图」不含该连续子串；「做一张」也不在 `_IMAGE_STRONG` 正则内 |
+| 修复 | `_IMAGE_STRONG_PRODUCTS` 补「场景图」；`画个流程图`/`评审这张海报`/`写海报文案` 三类反例未误伤 |
+| 用例 | 321 → **322**（新增 2 条断言：概念场景图、雨林场景图） |
+| 来源 | 灰度核对时发现：该条在反馈日志里被记成普通 `enhance`，看板抓不到，属**静默错判**；已列入 1.4 巡检项 |
+
+组件与接口未变（`web/prompt-enhancer.js` 仅版本号变化，字节数仍是 43,029 B）。
+
 ## 5. 升级步骤（A → A）
 
 1. 停服务（`Ctrl+C`）。
 2. 覆盖 `server/` 与 `web/`（配置文件无需改动，无数据迁移）。
-3. 启动：`python server/app.py --port 7317`；确认 `/v1/health` 里 `image.enabled=true`、`version=1.3.0`。
-4. 冒烟：`python -m unittest discover -s tests`（应 **321 通过**）；`python tools/image_eval.py`（应 120/120）。
+3. 启动：`python server/app.py --port 7317`；确认 `/v1/health` 里 `image.enabled=true`、`version=1.3.1`。
+4. 冒烟：`python -m unittest discover -s tests`（应 **322 通过**）；`python tools/image_eval.py`（应 120/120）。
 
 ## 6. 回滚
 

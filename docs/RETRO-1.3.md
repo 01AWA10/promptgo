@@ -1,13 +1,13 @@
 # v1.3 复盘（2026-11-23）
 
 > 范围：v1.3.0（2026-11-20 发布）→ 核对期（11-23）
-> 关联：发布说明 [`RELEASE-1.3.0.md`](RELEASE-1.3.0.md)｜灰度数据 [`image-prompt/GRAY-REPORT-v0.1.md`](image-prompt/GRAY-REPORT-v0.1.md) §4｜映射表 [`image-prompt/DOMAIN-STYLE-MAP-v0.1.md`](image-prompt/DOMAIN-STYLE-MAP-v0.1.md) §4.1
+> 关联：发布说明 [`RELEASE-1.3.1.md`](RELEASE-1.3.1.md)｜灰度数据 [`image-prompt/GRAY-REPORT-v0.1.md`](image-prompt/GRAY-REPORT-v0.1.md) §4｜映射表 [`image-prompt/DOMAIN-STYLE-MAP-v0.1.md`](image-prompt/DOMAIN-STYLE-MAP-v0.1.md) §4.1
 
 ## 一、结论先说
 
 1. **交付达标**：v1.3.0 已发布并推送，CI 四组合全绿，321 用例通过，抽样承接率 100%（词表外清零）。
 2. **灰度不合格**：观察期 5 天只收到 11 条事件、1 张有用票（1/50），复制率 0%——指标不足以下结论，只能当趋势。
-3. **核对中发现并修复 1 个真实缺陷**：`概念场景图` 未进图像链路（被判为 `general`），已补产物词并加回归用例（322 用例）。
+3. **核对中发现并修复 1 个真实缺陷**：`概念场景图` 未进图像链路（被判为 `general`），已补产物词并加回归用例（322 用例），随 **v1.3.1**（11-23）发布。
 
 ## 二、CI 核对（2026-11-23）
 

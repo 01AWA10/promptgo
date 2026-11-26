@@ -260,7 +260,7 @@ README.md          # 可选，随交付附上
 ```
 
 验证清单（已在交付机实测）：`start.bat 7451` → `/v1/health` 返回 200 →
-`/prompt-enhancer.js` 返回 200（43,029 B）→ 演示页可打开。
+`/prompt-enhancer.js` 返回 200（41,529 B）→ 演示页可打开。
 
 形态 B（单文件 exe）与形态 C（`.pyz`）均为可选，见下一节。若目标机启用了 WDAC / AppLocker，
 未签名 exe 会被直接拦截（本机即如此），此时用形态 A 或形态 C，或由 IT 放行。

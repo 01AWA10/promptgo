@@ -58,6 +58,12 @@ class ComponentBudgetTestCase(unittest.TestCase):
         size = COMPONENT.stat().st_size
         self.assertLessEqual(size, SIZE_BUDGET, f"组件 {size} B 已超出 {SIZE_BUDGET} B")
 
+    def test_component_keeps_headroom(self):
+        """余量门槛：11-26 起为 ≥3 KB（折叠详情 +784 B 后由 4 KB 下调），避免再加 UI 就破线。"""
+        size = COMPONENT.stat().st_size
+        self.assertLessEqual(size, SIZE_BUDGET - 3072,
+                             f"组件 {size} B，余量不足 3 KB（上限 {SIZE_BUDGET - 3072} B）")
+
     def test_component_has_section_nav(self):
         """P2-6：章节导航容器、选择器与 plan 事件驱动三者必须同时存在。"""
         src = COMPONENT.read_text(encoding="utf-8")

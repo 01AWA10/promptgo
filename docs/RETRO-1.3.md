@@ -1,7 +1,7 @@
 # v1.3 复盘（2026-11-23）
 
 > 范围：v1.3.0（2026-11-20 发布）→ 核对期（11-23）
-> 关联：发布说明 [`RELEASE-1.3.1.md`](RELEASE-1.3.1.md)｜灰度数据 [`image-prompt/GRAY-REPORT-v0.1.md`](image-prompt/GRAY-REPORT-v0.1.md) §4｜映射表 [`image-prompt/DOMAIN-STYLE-MAP-v0.1.md`](image-prompt/DOMAIN-STYLE-MAP-v0.1.md) §4.1
+> 关联：发布说明 [`RELEASE-1.3.2.md`](RELEASE-1.3.2.md)｜灰度数据 [`image-prompt/GRAY-REPORT-v0.1.md`](image-prompt/GRAY-REPORT-v0.1.md) §4｜映射表 [`image-prompt/DOMAIN-STYLE-MAP-v0.1.md`](image-prompt/DOMAIN-STYLE-MAP-v0.1.md) §4.1
 
 ## 一、结论先说
 

@@ -1,10 +1,11 @@
-# PromptGo v1.3.1 发布说明（词表扩容 + 分支下沉 + 意图修复）
+# PromptGo v1.3.2 发布说明（词表扩容 + 分支下沉 + 意图修复 + 质量分折叠）
 
-> 2026-11-23 · 版本唯一来源 `engine.__version__`，组件 `VERSION` 与之同步（有测试守） · 上一版 v1.1.0
+> 2026-11-26 · 版本唯一来源 `engine.__version__`，组件 `VERSION` 与之同步（有测试守） · 上一版 v1.1.0
 >
-> v1.3.1 = v1.2.0（11-17 图像提示词）+ v1.2.1（11-18 交付热修，§4.1）+ v1.2.2（11-19 演示页拆入口，§4.2）
+> v1.3.2 = v1.2.0（11-17 图像提示词）+ v1.2.1（11-18 交付热修，§4.1）+ v1.2.2（11-19 演示页拆入口，§4.2）
 > + v1.2.3（11-19 演示页任务分支，§4.3）+ v1.3.0（11-20 词表扩至 325、分支下沉进组件，§4.4）
-> + v1.3.1（11-23 修复「概念场景图」意图漏判，§4.5）。接口字段未变，升级只需覆盖 `server/` 与 `web/`。
+> + v1.3.1（11-23 修复「概念场景图」意图漏判，§4.5）+ v1.3.2（11-26 质量分折叠展示、体积回落，§4.6）。
+> 接口字段未变，升级只需覆盖 `server/` 与 `web/`。
 
 ## 1. 一句话
 
@@ -38,15 +39,15 @@
 | 形态 | 状态 | 产物 |
 | --- | --- | --- |
 | A 源码 + Python | ✅ 本版主交付 | `server/` `web/` `start.bat` `start.sh` |
-| C zipapp | ✅ 已打并验启动 | `dist/promptgo.pyz`（82,693 B）+ `dist/web/` |
-| B 单文件 exe | ✅ 已打并实测 | `dist/promptgo.exe`（8,119,527 B / 7.7 MB，含 `web/`）；未签名，目标机若启用 WDAC/AppLocker 仍可能被拦 |
+| C zipapp | ✅ 已打并验启动 | `dist/promptgo.pyz`（82,694 B）+ `dist/web/` |
+| B 单文件 exe | ✅ 已打并实测 | `dist/promptgo.exe`（8,116,967 B / 7.7 MB，含 `web/`）；未签名，目标机若启用 WDAC/AppLocker 仍可能被拦 |
 
 **校验值（SHA-256）**
 
 ```
-promptgo.pyz              82,693 B  68ce01cc4f6ab5ca976e4d3da7120325a2276600534dfbc0a882da099a85dd80
-web/prompt-enhancer.js    43,029 B  9ce974aa06ce44693a1df2c3fd5ecce93a34f52cb280d2ece384dda3fc4dbb41
-dist/promptgo.exe      8,119,527 B  5d4fe804f55328c53ed3386bc11c1c65acfa5f67a62eef52aa04382fef7ec902
+promptgo.pyz              82,694 B  9e063d2ba074fb1aa4377355cd48b5a5e216cbec956f7c7fafa066bcbaf9f7aa
+web/prompt-enhancer.js    41,529 B  e435323a4c5e0766806847cfd04c296201fcf79f8eb29427ef581b9064f1d64b
+dist/promptgo.exe      8,116,967 B  ea44cbd79e609b475771f949dbedcc9c38f6920e340e9773d42fd8b8f8418647
 ```
 
 发布包不含 `logs/`、`dist/`、`.git/`；`dist/` 已在 `.gitignore` 中。
@@ -113,12 +114,27 @@ v1.2.3 时分支由演示页通过 Shadow DOM 控制，**v1.3.0 已下沉进组�
 
 组件与接口未变（`web/prompt-enhancer.js` 仅版本号变化，字节数仍是 43,029 B）。
 
+### 4.6 v1.3.2 的内容：质量分折叠 + 组件瘦身（2026-11-26）
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | 组件内质量分把 5 条维度条全部常显，占掉约 2.2 KB，余量只剩 2,027 B（4.5%） |
+| 改动 | 改为「一行总分 + 折叠详情」：默认显示 `完备度 30→83`，点「详情」展开维度条；用原生 `<details>` + `<meter>`，不写行内 style（严格 CSP 下安全） |
+| 顺带瘦身 | 占位符与健康提示文案收敛；去掉闪烁光标动画、主按钮渐变收敛为单色 |
+| 体积 | 43,029 → **41,529 B**（gzip 12,556 B），余量 3,527 B（7.8%） |
+| 门槛 | 新增 `test_component_keeps_headroom`：余量下限成为硬门槛（3 KB；折叠详情 +784 B 后由 4 KB 下调，已在测试注释说明） |
+| 用例 | 322 → **335**（新增演示页 10 条示例逐条断言 + 余量门槛） |
+| 附带 | 演示页 10 条示例各有一条用例守护（`tests/test_demo_examples.py`）；P0-2 完成 |
+
+> 说明：原计划的「chips 懒加载」经实测不成立——组件从未请求 `/v1/meta`，chips 由 `/v1/enhance` 返回的 `analysis.image` 即时渲染，没有可加载的字典。方案改为压缩 + 收起非关键可视化。
+
 ## 5. 升级步骤（A → A）
 
 1. 停服务（`Ctrl+C`）。
 2. 覆盖 `server/` 与 `web/`（配置文件无需改动，无数据迁移）。
 3. 启动：`python server/app.py --port 7317`；确认 `/v1/health` 里 `image.enabled=true`、`version=1.3.1`。
-4. 冒烟：`python -m unittest discover -s tests`（应 **322 通过**）；`python tools/image_eval.py`（应 120/120）。
+4. 冒烟：`python tests/run.py --strict`（应 **335 通过**）；`python tools/image_eval.py`（应 120/120）；
+   `python tools/perf_bench.py`（组件 41,529 B、meta 10,154 B、P95 三道门槛均通过）。
 
 ## 6. 回滚
 
@@ -132,5 +148,5 @@ v1.2.3 时分支由演示页通过 Shadow DOM 控制，**v1.3.0 已下沉进组�
 
 1. **领域 × 风格承接率 100%（100/100）**（门槛 85%，T1 灰区 11-17、T2 禁配 11-17、T3 归位 11-18、v1.3.0 补 `概念设定` 11-20）；该指标只证明「点名的词落了地」，不等于画面好看，主观质量以盲评为准。词表外已清零，见 `docs/image-prompt/DOMAIN-STYLE-MAP-v0.1.md` §4.1。
 2. **未成年人保护 / 在世艺术家署名**目前只有文档约定、无代码路径（计划 §9.6 已知缺口）。
-3. **组件体积余量 2,027 B**（43,029 / 45,056，占 4.5%）：v1.3.0 分支下沉吃掉 2 KB，再加 UI 前必须先做 chips 懒加载或压缩。
+3. **组件体积余量 3,527 B**（41,529 / 45,056，占 7.8%）：v1.3.2 折叠质量分后由 2,027 B 回升；余量门槛为 3 KB，再加 UI 前仍需先核算。
 4. **反馈数据为 0**：灰度观察期 2026-11-18 ~ 11-24，届时填 `docs/image-prompt/GRAY-REPORT-v0.1.md` §4。

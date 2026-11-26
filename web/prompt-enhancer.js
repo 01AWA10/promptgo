@@ -10,7 +10,7 @@
 
   if (window.customElements && window.customElements.get("prompt-enhancer")) return;
 
-  var VERSION = "1.3.1";
+  var VERSION = "1.3.2";
   var DEFAULT_PORT = 7317;
   var SELF_SCRIPT = document.currentScript;
 

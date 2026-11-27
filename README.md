@@ -5,6 +5,7 @@
 前端是一个零依赖 Web Component，后端是零依赖 Python 标准库服务，两者通过 `127.0.0.1` 本地端口通信，
 **全程不联网、不下载模型、不依赖任何第三方包**。
 
+- 项目当前状态（版本、门槛、待办，发版时更新）：[`docs/STATE-SNAPSHOT.md`](docs/STATE-SNAPSHOT.md)
 - 技术选型与架构说明：[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - 三个下拉怎么选（模式 / 深度 / 方案）：[`docs/OPTIONS-GUIDE.md`](docs/OPTIONS-GUIDE.md)
 - 图像提示词接入（v1.2.0 新增）：[`docs/image-prompt/USAGE-v1.0.md`](docs/image-prompt/USAGE-v1.0.md)
@@ -202,8 +203,8 @@ POST /v1/feedback            {"kind":"vote","useful":false,"text":"..."} → 写
 ```bash
 python tests/run.py            # 本地：没有 Node 时前端组自动跳过
 python tests/run.py --strict   # CI：跳过即失败，确保前端冒烟真的跑了
-# 322 个用例：文本基线 207（引擎与模板 71 + 扩充 14 + 元数据 12 + 端口与 CLI 36 + 协议 45 + 前端 16 + 打包与版本 13）
-#              + 图像 115（图像断言/冗余门禁、验收工具、灰区与禁配守护、维度归位、灰度与回滚演练、灰度开关）
+# 341 个用例：文本基线 235（引擎与模板 75 + 扩充 14 + 元数据 12 + 端口与 CLI 43 + 协议 47 + 前端 29 + 打包与版本 13 + 静默错判巡检 2）
+#              + 图像 106（图像断言/冗余门禁、验收工具、灰区与禁配守护、维度归位、灰度与回滚演练、灰度开关）
 # 覆盖意图/领域/渠道/语气/骨架/约束/评分/流式事件顺序/SSE 分帧/CORS/鉴权/越权路径/资源根解析/版本一致性
 #     图像 8 段结构、平台方言、比例与主体提取、冗余三信号、灰度开关回滚、反馈落盘与看板聚合
 ```

@@ -16,7 +16,7 @@
 | 后端运行时 | **Python 3.11+ 标准库 `http.server`**，**零第三方依赖** | 离线机器无需 pip、无需 venv、无需 node_modules |
 | 分发形态 | 源码目录 + `start.bat` / `start.sh`；`build.py` 一键打出单文件可执行程序（实测 7.7 MB） | 内外网隔离环境可离线拷贝运行 |
 | 进程模型 | 常驻单进程 + 多线程 HTTP 服务，仅监听回环地址 | 单用户本地工具，无需集群与队列 |
-| 质量保障 | 322 个用例（文本基线 207：引擎与模板 71 + 扩充 14 + 元数据 12 + 端口与 CLI 36 + 协议 45 + 前端 16 + 打包与版本 13；图像迭代新增 115），含 SSE 分帧、鉴权、越界、错误分支、上限配置、控制台编码、约束截断、背景信息量判定、同义/英文别名、组件纯逻辑、骨架加分、zipapp 归档、120 条图像断言与冗余门禁、灰度开关回滚与反馈落盘 | 规则引擎可解释、可回归；`tools/expansion_bench.py` 用旧词表快照做前后对比，`tools/image_eval.py` / `perf_bench.py` / `style_matrix_check.py` / `feedback_report.py` 把图像验收项变成可复跑门槛 |
+| 质量保障 | 341 个用例（文本基线 235：引擎与模板 75 + 扩充 14 + 元数据 12 + 端口与 CLI 43 + 协议 47 + 前端 29 + 打包与版本 13 + 静默错判巡检 2；图像迭代新增 106），含 SSE 分帧、鉴权、越界、错误分支、上限配置、控制台编码、约束截断、背景信息量判定、同义/英文别名、组件纯逻辑、骨架加分、zipapp 归档、120 条图像断言与冗余门禁、灰度开关回滚与反馈落盘 | 规则引擎可解释、可回归；`tools/expansion_bench.py` 用旧词表快照做前后对比，`tools/image_eval.py` / `perf_bench.py` / `style_matrix_check.py` / `feedback_report.py` 把图像验收项变成可复跑门槛 |
 
 ---
 
@@ -51,7 +51,10 @@
 - **默认 `layout="bubble"`**：右下角（`position="left"` 可换左侧）悬浮球，展开为 `min(392px, 100vw-32px)` 宽、最高 688px 的抽屉；面板内 `Esc` 收起。
 - **`layout="inline"`**：组件作为块级元素常驻页面流，适合已自建对话区的产品页；此时结果区不限高。
 - **数据来源双通道**：`target="#input-id"` 绑定宿主已有 `textarea`（打开时读取、点「替换原文」回写并派发 `input`/`change` 事件），或直接用组件内置输入区。
-- **事件契约**：`pe:result`（`original` / `enhanced` / `analysis` / `score` / `elapsed_ms`）、`pe:error`、`pe:open` / `pe:close`、`pe:copy`、`pe:branch`（`{branch}`，面板内切分支时派发）。
+- **事件契约**：`pe:result`（`original` / `enhanced` / `analysis` / `score` / `sections` / `elapsed_ms` / `changes`）、`pe:error`、`pe:open` / `pe:close`、`pe:copy`、`pe:branch`（`{branch}`，面板内切分支时派发）。
+  `changes`（v1.5 新增）：`added_sections[]` / `confirmed{}` / `cleared_vague[]` / `open_questions{count,items}`，接口与 SSE 均已下发。
+- **契约演进原则（v1.5 起强制）**：`pe:result` 与 `enhance()` 返回值**只增字段、不删不改**；宿主无需升级即可继续用旧字段。
+  新增字段（如 v1.5 的 `changes`、`advice`）必须可选，缺失时前端与其他宿主一致降级，不抛错。
 - **程序化 API**：`window.PromptEnhancer.enhance(text, opts)`（不渲染 UI）、`.create(attrs)`、`.render(md)`、`.version`。
 - **降级策略**：探活失败时面板顶部显示明确引导（附启动命令），不静默失败；`ReadableStream` 不可用时自动回退为一次性 JSON 请求；草稿存 `localStorage:pg:draft`，刷新不丢。
 

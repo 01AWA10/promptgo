@@ -2,9 +2,10 @@
 
 > 审计时间：2026-11-11 · 基线：工作区 `c:/Users/1/CodeBuddy/20261110153339`
 > 方法：通读 `server/`、`web/`、`tests/`、`tools/`、文档；实跑测试与基准；对未覆盖路径做手工冒烟（CLI 启动、真实接口、socket 语义）。
-> **后续进展**：本审计只覆盖 v1.1.0 文本链路；11-10 ~ 11-19 的图像提示词迭代（阶段 1–5）、演示页改造与四次发版见
+> **后续进展**：本审计只覆盖 v1.1.0 文本链路。**先读当前状态快照 [`STATE-SNAPSHOT.md`](STATE-SNAPSHOT.md)**（每次发版更新），
+> 11-10 ~ 11-19 的图像提示词迭代（阶段 1–5）、演示页改造与四次发版见
 > [`REPORT-APPENDIX-2026-11.md`](REPORT-APPENDIX-2026-11.md)（详版台账：模块盘点、阶段验收、T1–T7、R1–R8、口径），
-> 汇报式短版见 [`WEEKLY-REPORT-2026-W47.md`](WEEKLY-REPORT-2026-W47.md) 与
+> 汇报式短版见 [`WEEKLY-REPORT-2026-W47.md`](WEEKLY-REPORT-2026-W47.md)、[`WEEKLY-REPORT-2026-W48.md`](WEEKLY-REPORT-2026-W48.md) 与
 > [`BIWEEKLY-REPORT-2026-11-19.md`](BIWEEKLY-REPORT-2026-11-19.md)；逐日过程见
 > [`DAILY-REPORT-2026-11-17.md`](DAILY-REPORT-2026-11-17.md)、[`DAILY-REPORT-2026-11-18.md`](DAILY-REPORT-2026-11-18.md)、
 > [`DAILY-REPORT-2026-11-19.md`](DAILY-REPORT-2026-11-19.md)。

@@ -48,6 +48,7 @@ python -m unittest tests.test_gray_release      # 12 例，全部通过
 > 填表口径见 [`FEEDBACK-LOOP-v1.0.md`](FEEDBACK-LOOP-v1.0.md) §2。命令：`python tools/feedback_report.py`
 > 采集时间：2026-11-23（日志覆盖 11-19 10:50 ~ 11-20 17:08，共 11 条事件）
 > 扩样方式：对外版试用说明 [`../GRAY-INVITE.md`](../GRAY-INVITE.md)（发 5–8 人，观察期 11-25 ~ 12-01）
+> **发出记录**：日期 ______ ｜ 名单 ______ ｜ 目标 ≥5 人（发出后请补填，票数决定 v1.5 能否发版）
 
 | 指标 | 门槛 | 第 1 期（11-18 ~ 12-01，截至 11-23） | 判定 |
 | --- | --- | --- | --- |

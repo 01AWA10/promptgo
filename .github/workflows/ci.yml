@@ -46,5 +46,8 @@ jobs:
       - name: 全量测试（--strict：任何跳过都算失败）
         run: python tests/run.py --strict
 
+      - name: 静默错判巡检（30 条固定语料，失败即红）
+        run: python tools/drift_check.py
+
       - name: 组件体积（预算断言在用例内，这里只记录）
         run: python -c "import pathlib; print('prompt-enhancer.js', pathlib.Path('web/prompt-enhancer.js').stat().st_size, 'B')"

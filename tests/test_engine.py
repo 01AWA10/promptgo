@@ -77,6 +77,41 @@ class TestEnhance(unittest.TestCase):
         self.assertGreater(r["score"]["after"], r["score"]["before"])
         self.assertEqual(len(r["score"]["dims"]), 5)
 
+    def test_changes_summary_shape(self):
+        """v1.5：变化摘要四类字段齐备，且与 blocks / analysis 对齐（只增字段）。"""
+        r = enhance({"text": "帮我写个新能源汽车营销文案，发小红书，300 字以内"})
+        changes = r["changes"]
+        self.assertEqual(set(changes), {"added_sections", "confirmed", "cleared_vague", "open_questions"})
+        self.assertEqual([b["key"] for b in changes["added_sections"]], [b["key"] for b in r["blocks"]])
+        self.assertEqual(changes["confirmed"]["intent"], r["analysis"]["intent"])
+        self.assertEqual(changes["confirmed"]["channel"], "小红书")
+        self.assertEqual(changes["open_questions"]["count"], len(r["analysis"]["missing"]))
+        self.assertLessEqual(len(changes["open_questions"]["items"]), 5)
+
+    def test_changes_lists_cleared_vague_words(self):
+        """原话里的模糊词要能列出——用户才知道「被消除的是什么」。"""
+        r = enhance({"text": "帮我写个新能源汽车文案，大概是发小红书的，专业一些"})
+        self.assertIn("大概", r["changes"]["cleared_vague"])
+        self.assertTrue(all(isinstance(w, str) for w in r["changes"]["cleared_vague"]))
+
+    def test_changes_image_carries_reproducible_params(self):
+        """图像分支：摘要要带平台/比例/场景，便于复现；不塞渠道与语气。"""
+        r = enhance({"text": "做一张悬疑电影海报，9:16，冷色调，雨夜", "platform": "mj"})
+        confirmed = r["changes"]["confirmed"]
+        self.assertEqual(confirmed["platform"], "mj")
+        self.assertEqual(confirmed["ratio"], "9:16")
+        self.assertTrue(confirmed["scene_label"])
+        self.assertNotIn("channel", confirmed)
+        self.assertNotIn("tone", confirmed)
+        self.assertEqual(r["changes"]["added_sections"], [{"key": "prompt", "title": "提示词"}])
+
+    def test_changes_keeps_legacy_fields(self):
+        """只增字段：旧字段一个不少，宿主不升级也能用。"""
+        r = enhance({"text": "写个文案"})
+        for key in ("original", "enhanced", "analysis", "profile", "score", "blocks",
+                    "truncated", "elapsed_ms"):
+            self.assertIn(key, r)
+
     def test_concise_fewer_sections(self):
         full = enhance({"text": "写个活动方案", "mode": "struct"})
         short = enhance({"text": "写个活动方案", "mode": "concise"})

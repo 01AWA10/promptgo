@@ -96,6 +96,46 @@ def _run(text: str, mode: str, intensity: str, fmt: str, lang: str,
     return analysis, profile, blocks, enhanced
 
 
+def _changes(analysis: Analysis, profile: Profile, blocks: list[dict]) -> dict:
+    """v1.5 变化摘要：把「这次增强补了什么」结构化成四类，供前端与宿主展示。
+
+    只读 analysis / blocks，不参与评分，也不改动任何旧字段——宿主忽略本字段即可。
+    """
+    data = analysis.as_dict()
+    channels = [c["value"] for c in data["constraints"] if c["kind"] == "channel"]
+    tones = [c["value"] for c in data["constraints"] if c["kind"] == "tone"]
+    confirmed = {
+        "intent": data["intent"], "intent_label": data["intent_label"],
+        "domain": data["domain"], "domain_label": data["domain_label"],
+    }
+    # 图像分支没有「渠道/语气」概念，硬塞只会让摘要失真（会把「海报」当渠道显示）
+    if data["intent"] != "image":
+        if channels:
+            confirmed["channel"] = channels[0]
+        if tones:
+            confirmed["tone"] = tones[0]
+
+    image = analysis.image or {}
+    if image:
+        confirmed.update({
+            "platform": image.get("platform", "generic"),
+            "ratio": image.get("ratio", "1:1"),
+            "scene": image.get("scene", ""),
+            "scene_label": image.get("scene_label", ""),
+        })
+
+    missing = data.get("missing") or []
+    return {
+        "added_sections": [{"key": b["key"], "title": b["title"]} for b in blocks],
+        "confirmed": confirmed,
+        "cleared_vague": list(data.get("vague") or []),
+        "open_questions": {
+            "count": len(missing),
+            "items": [m.get("question", "") for m in missing][:5],
+        },
+    }
+
+
 def enhance(payload: dict | None, max_chars: int = MAX_CHARS,
             enable_image: bool = True, image_platform: str = "generic") -> dict:
     opts = normalize(payload, max_chars, image_platform)
@@ -112,6 +152,7 @@ def enhance(payload: dict | None, max_chars: int = MAX_CHARS,
                     "lang": profile.lang, "format": profile.fmt},
         "score": score,
         "blocks": blocks,
+        "changes": _changes(analysis, profile, blocks),
         "truncated": opts["truncated"],
         "elapsed_ms": round((time.perf_counter() - started) * 1000, 2),
     }
@@ -189,6 +230,7 @@ def stream(payload: dict | None, pace: float = 0.006,
         "profile": {"mode": profile.mode, "intensity": profile.intensity,
                     "lang": profile.lang, "format": profile.fmt},
         "score": score,
+        "changes": _changes(analysis, profile, blocks),
         "truncated": opts["truncated"],
     }
     if analysis.image is not None:

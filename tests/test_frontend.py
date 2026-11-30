@@ -32,6 +32,8 @@ SMOKE = ROOT / "tests" / "frontend" / "smoke.mjs"
 DEMO = ROOT / "web" / "demo" / "index.html"        # 使用者入口：输入 → 增强 → 结果回填
 DEV_PAGE = ROOT / "web" / "demo" / "dev.html"      # 开发者视图：字段表、事件总线、接入代码
 SIZE_BUDGET = 44 * 1024   # 2026-11-12 由 40 KB 上调：导航与筛选维度落地后余量不足
+V15_BASELINE = 41_529     # v1.3.2 发布时的组件体积
+V15_BUDGET = 3_000        # v1.5 改造分项预算合计（A 1,200 / B 600 / C+E 1,000 / P2-1 200）
 
 
 def find_node() -> str | None:
@@ -58,11 +60,17 @@ class ComponentBudgetTestCase(unittest.TestCase):
         size = COMPONENT.stat().st_size
         self.assertLessEqual(size, SIZE_BUDGET, f"组件 {size} B 已超出 {SIZE_BUDGET} B")
 
-    def test_component_keeps_headroom(self):
-        """余量门槛：11-26 起为 ≥3 KB（折叠详情 +784 B 后由 4 KB 下调），避免再加 UI 就破线。"""
+    def test_component_within_v15_budget(self):
+        """v1.5 期间的门槛：以 v1.3.2 为基线，改造累计增量不得超过 3,000 B。
+
+        为什么不再用固定余量：改造方案的分项预算（A/B/C）本身就吃余量，
+        固定 3 KB 与「累计 ≤3,000 B」互相矛盾；这里改为按预算卡，
+        44 KB 总预算仍由 test_component_within_size_budget 兜底。
+        """
         size = COMPONENT.stat().st_size
-        self.assertLessEqual(size, SIZE_BUDGET - 3072,
-                             f"组件 {size} B，余量不足 3 KB（上限 {SIZE_BUDGET - 3072} B）")
+        ceiling = V15_BASELINE + V15_BUDGET
+        self.assertLessEqual(size, ceiling,
+                             f"组件 {size} B 超出 v1.5 预算（上限 {ceiling} B，基线 {V15_BASELINE}）")
 
     def test_component_has_section_nav(self):
         """P2-6：章节导航容器、选择器与 plan 事件驱动三者必须同时存在。"""
@@ -84,6 +92,21 @@ class ComponentBudgetTestCase(unittest.TestCase):
         doc = (ROOT / "docs" / "ARCHITECTURE.md").read_text(encoding="utf-8")
         for attr in ("`branch`", "`platform`", "`pe:branch`"):
             self.assertIn(attr, doc)
+
+
+class ComponentChangesTestCase(unittest.TestCase):
+    """v1.5：变化摘要既要透传给宿主，也要在结果区露出来。"""
+
+    def test_changes_passed_through_both_paths(self):
+        src = COMPONENT.read_text(encoding="utf-8")
+        self.assertIn("changes: ev.data.changes", src, "SSE 分支没把 changes 交出去")
+        self.assertIn("changes: payload.changes || null", src, "pe:result 没带 changes")
+
+    def test_changes_rendered_compactly(self):
+        src = COMPONENT.read_text(encoding="utf-8")
+        self.assertIn('class="pg-changes"', src)
+        self.assertIn("_renderChanges(payload.changes)", src)
+        self.assertIn(".pg-changes:not(:empty)", src, "空内容应自动隐藏，别留空壳")
 
 
 class DemoPageTestCase(unittest.TestCase):

@@ -214,6 +214,9 @@
   .pg-btn.ghost:hover{background:var(--pg-bg-2);color:var(--pg-fg)}
 
   .pg-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
+  .pg-changes{display:none;margin:4px 0 0;font-size:11.5px;line-height:1.7;color:var(--pg-fg-2)}
+  .pg-changes:not(:empty){display:block}
+  .pg-changes p{margin:0}
   .pg-chip{font-size:11.5px;padding:3px 9px;border-radius:999px;background:var(--pg-bg-2);border:var(--pg-bd);color:var(--pg-fg-2)}
   .pg-chip b{color:var(--pg-fg);font-weight:600}
   .pg-chip.warn{color:var(--pg-warn);border-color:#d977064d;background:#d9770614}
@@ -370,6 +373,7 @@
         "      </select>",
         "    </div>",
         '    <div class="pg-chips"></div>',
+        '    <div class="pg-changes"></div>',
         '    <div class="pg-row pg-row-mt">',
         '      <button class="pg-btn primary pg-run" type="button">',
         '        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
@@ -410,6 +414,7 @@
         voteDown: q(".pg-vote-down"),
         run: q(".pg-run"),
         chips: q(".pg-chips"),
+        changes: q(".pg-changes"),
         result: q(".pg-result"),
         resultTitle: q(".pg-result-title"),
         len: q(".pg-len"),
@@ -661,7 +666,7 @@
               this._renderNav(ev.data.sections);
             } else if (ev.event === "result") {
               this._applyResult({ ok: true, enhanced: ev.data.enhanced, score: ev.data.score,
-                analysis: ev.data.analysis }, performance.now() - started);
+                analysis: ev.data.analysis, changes: ev.data.changes }, performance.now() - started);
             } else if (ev.event === "error") {
               throw new Error(ev.data.message || ev.data.code || "增强失败");
             }
@@ -702,6 +707,7 @@
       this._setDot("ok");
 
       if (payload.analysis) this._renderChips(payload.analysis);
+      this._renderChanges(payload.changes);
       if (payload.score) this._renderScore(payload.score);
       this._feedback("enhance", {});
       if (this._health) {
@@ -713,6 +719,7 @@
         enhanced: enhanced,
         analysis: payload.analysis || null,
         score: payload.score || null,
+        changes: payload.changes || null,
         sections: this._sections || [],
         elapsed_ms: elapsed ? Math.round(elapsed) : null
       });
@@ -766,6 +773,19 @@
       var missCount = (a.missing || []).length;
       if (missCount) chips.push('<span class="pg-chip warn">待确认 ' + missCount + "</span>");
       this._els.chips.innerHTML = chips.join("");
+    }
+
+    _renderChanges(ch) {
+      // v1.5：一行讲清「补了几段 · 识别成什么 · 还有几项待确认」，模糊词另起一行
+      // 空内容时靠 CSS :not(:empty) 自动隐藏，省掉一份 show 状态的维护
+      var box = this._els.changes;
+      if (!ch) { box.innerHTML = ""; return; }
+      var c = ch.confirmed || {};
+      var bits = [c.intent_label, c.domain_label, c.channel, c.tone, c.scene_label, c.ratio].filter(Boolean);
+      var q = (ch.open_questions || {}).count || 0;
+      box.innerHTML = "<p>补 <b>" + (ch.added_sections || []).length + "</b> 段 · " + esc(bits.join(" · ")) +
+        (q ? " · 待确认 <b>" + q + "</b> 项" : "") + "</p>" +
+        ((ch.cleared_vague || []).length ? "<p>去除模糊 " + esc(ch.cleared_vague.join("、")) + "</p>" : "");
     }
 
     _renderScore(score) {
@@ -849,6 +869,7 @@
     _reset() {
       this._els.input.value = "";
       this._els.chips.innerHTML = "";
+      this._renderChanges(null);
       this._renderNav(null);
       this._els.result.classList.remove("show");
       this._els.score.classList.remove("show");

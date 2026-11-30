@@ -51,8 +51,10 @@
 - **默认 `layout="bubble"`**：右下角（`position="left"` 可换左侧）悬浮球，展开为 `min(392px, 100vw-32px)` 宽、最高 688px 的抽屉；面板内 `Esc` 收起。
 - **`layout="inline"`**：组件作为块级元素常驻页面流，适合已自建对话区的产品页；此时结果区不限高。
 - **数据来源双通道**：`target="#input-id"` 绑定宿主已有 `textarea`（打开时读取、点「替换原文」回写并派发 `input`/`change` 事件），或直接用组件内置输入区。
-- **事件契约**：`pe:result`（`original` / `enhanced` / `analysis` / `score` / `sections` / `elapsed_ms` / `changes`）、`pe:error`、`pe:open` / `pe:close`、`pe:copy`、`pe:branch`（`{branch}`，面板内切分支时派发）。
-  `changes`（v1.5 新增）：`added_sections[]` / `confirmed{}` / `cleared_vague[]` / `open_questions{count,items}`，接口与 SSE 均已下发。
+- **事件契约**：`pe:result`（`original` / `enhanced` / `analysis` / `score` / `sections` / `elapsed_ms` / `changes` / `advice`）、`pe:error`、`pe:open` / `pe:close`、`pe:copy`、`pe:branch`（`{branch}`，面板内切分支时派发）。
+  `changes`（v1.5 新增）：`added_sections[]` / `confirmed{}` / `cleared_vague[]` / `open_questions{count,items}`。
+  `advice`（v1.5 新增）：`items[{key,label,value,action}]` / `fallback`，只给最弱 1–2 维，各维都足够时分量为空、给兜底句。
+  两者接口与 SSE 均已下发，缺失时为 `null`。
 - **契约演进原则（v1.5 起强制）**：`pe:result` 与 `enhance()` 返回值**只增字段、不删不改**；宿主无需升级即可继续用旧字段。
   新增字段（如 v1.5 的 `changes`、`advice`）必须可选，缺失时前端与其他宿主一致降级，不抛错。
 - **程序化 API**：`window.PromptEnhancer.enhance(text, opts)`（不渲染 UI）、`.create(attrs)`、`.render(md)`、`.version`。

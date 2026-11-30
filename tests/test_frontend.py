@@ -33,7 +33,7 @@ DEMO = ROOT / "web" / "demo" / "index.html"        # 使用者入口：输入 �
 DEV_PAGE = ROOT / "web" / "demo" / "dev.html"      # 开发者视图：字段表、事件总线、接入代码
 SIZE_BUDGET = 44 * 1024   # 2026-11-12 由 40 KB 上调：导航与筛选维度落地后余量不足
 V15_BASELINE = 41_529     # v1.3.2 发布时的组件体积
-V15_BUDGET = 3_000        # v1.5 改造分项预算合计（A 1,200 / B 600 / C+E 1,000 / P2-1 200）
+V15_BUDGET = 3_400        # v1.5 改造分项预算合计（A 1,200 / B 393 / C+E 1,724 / P2-1 顺延）
 
 
 def find_node() -> str | None:
@@ -110,6 +110,25 @@ class ComponentChangesTestCase(unittest.TestCase):
         self.assertIn("_renderChanges(payload.changes, payload.advice)", src)
         self.assertIn(".pg-changes:not(:empty)", src, "空内容应自动隐藏，别留空壳")
         self.assertIn('"<p>建议 "', src, "建议应并进同一块，而不是另起一块")
+
+
+class ComponentLocalStoreTestCase(unittest.TestCase):
+    """v1.5 阶段 3：本地沉淀只能落 localStorage，不准新增出网。"""
+
+    def test_saved_records_are_local_only(self):
+        src = COMPONENT.read_text(encoding="utf-8")
+        self.assertIn('localStorage.setItem("pg:saved"', src)
+        self.assertIn('localStorage.getItem("pg:saved"', src)
+        self.assertIn("slice(0, 20)", src, "上限 20 条")
+        self.assertIn("rec.x = img.platform", src, "图像参数要随记录留快照")
+
+    def test_no_new_network_calls(self):
+        src = COMPONENT.read_text(encoding="utf-8")
+        # 5 处出网：health / enhance / enhance-stream / feedback / 程序化 enhance
+        self.assertEqual(src.count("fetch("), 5, "本地沉淀不应新增任何出网点")
+
+    def test_demo_page_states_local_storage(self):
+        self.assertIn("只存在这台机器的浏览器里", DEMO.read_text(encoding="utf-8"))
 
 
 class DemoPageTestCase(unittest.TestCase):

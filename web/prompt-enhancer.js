@@ -217,6 +217,7 @@
   .pg-changes{display:none;margin:4px 0 0;font-size:11.5px;line-height:1.7;color:var(--pg-fg-2)}
   .pg-changes:not(:empty){display:block}
   .pg-changes p{margin:0}
+  .pg-saved{margin:4px 0 0;font-size:11.5px;color:var(--pg-fg-2)}
   .pg-chip{font-size:11.5px;padding:3px 9px;border-radius:999px;background:var(--pg-bg-2);border:var(--pg-bd);color:var(--pg-fg-2)}
   .pg-chip b{color:var(--pg-fg);font-weight:600}
   .pg-chip.warn{color:var(--pg-warn);border-color:#d977064d;background:#d9770614}
@@ -374,6 +375,7 @@
         "    </div>",
         '    <div class="pg-chips"></div>',
         '    <div class="pg-changes"></div>',
+        '    <details class="pg-saved"></details>',
         '    <div class="pg-row pg-row-mt">',
         '      <button class="pg-btn primary pg-run" type="button">',
         '        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
@@ -415,6 +417,7 @@
         run: q(".pg-run"),
         chips: q(".pg-chips"),
         changes: q(".pg-changes"),
+        saved: q(".pg-saved"),
         result: q(".pg-result"),
         resultTitle: q(".pg-result-title"),
         len: q(".pg-len"),
@@ -437,6 +440,7 @@
         this._els.platform.value = this.getAttribute("platform").toLowerCase();
       }
       this._setBranch(this.getAttribute("branch") || "text");
+      this._renderSaved();
       if (this.getAttribute("z")) this.style.setProperty("--pg-z", this.getAttribute("z"));
       if (this.hasAttribute("layout") === false) this.setAttribute("layout", "bubble");
 
@@ -452,6 +456,17 @@
       e.bubble.addEventListener("click", function () { self.open(); });
       e.close.addEventListener("click", function () { self.close(); });
       e.clear.addEventListener("click", function () { self._reset(); });
+
+      e.saved.addEventListener("click", function (ev) {
+        var a = ev.target.closest("a");
+        if (!a) return;
+        ev.preventDefault();
+        var rec = self._saved()[Number(a.getAttribute("data-i"))];
+        if (rec) {                 // 再编辑：把原文放回输入框，改完再增强
+          e.input.value = rec.t || "";
+          e.input.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      });
 
       e.branch.addEventListener("click", function (ev) {
         var btn = ev.target.closest(".pg-branch-btn");
@@ -710,6 +725,7 @@
       if (payload.analysis) this._renderChips(payload.analysis);
       this._renderChanges(payload.changes, payload.advice);
       if (payload.score) this._renderScore(payload.score);
+      this._save(payload);
       this._feedback("enhance", {});
       if (this._health) {
         this._els.health.classList.remove("show", "err");
@@ -775,6 +791,34 @@
       var missCount = (a.missing || []).length;
       if (missCount) chips.push('<span class="pg-chip warn">待确认 ' + missCount + "</span>");
       this._els.chips.innerHTML = chips.join("");
+    }
+
+    /* v1.5 阶段 3：本地沉淀（只存这台机器，最多 20 条，不做任何上报） */
+    _saved() {
+      try { return JSON.parse(localStorage.getItem("pg:saved") || "[]"); } catch (e) { return []; }
+    }
+
+    _save(p) {
+      var e = p.enhanced || "";
+      if (!e) return;
+      var rec = { t: String(this._els.input.value || "").slice(0, 200), e: e.slice(0, 4000) };
+      var img = (p.analysis || {}).image;
+      if (img) rec.x = img.platform + "/" + img.ratio;      // 图像参数快照，便于回溯
+      var list = this._saved();
+      list.unshift(rec);
+      try { localStorage.setItem("pg:saved", JSON.stringify(list.slice(0, 20))); } catch (err) { return; }
+      this._renderSaved();
+    }
+
+    _renderSaved() {
+      var list = this._saved(), h = "";
+      if (list.length) {
+        h = "<summary>" + list.length + " 条历史</summary>";
+        list.forEach(function (r, i) {
+          h += "<p><a href='#' data-i='" + i + "'>" + esc(String(r.t || "").slice(0, 16)) + "</a></p>";
+        });
+      }
+      this._els.saved.innerHTML = h;
     }
 
     _renderChanges(ch, ad) {

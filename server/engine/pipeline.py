@@ -96,6 +96,39 @@ def _run(text: str, mode: str, intensity: str, fmt: str, lang: str,
     return analysis, profile, blocks, enhanced
 
 
+_ADVICE = {
+    "clarity": ("补一句「给谁看、用来做什么」——模型知道交付场景，就不会写正确的废话。",
+                "Say who reads it and what it is for."),
+    "specificity": ("补 1–2 个具体事实（数字、对象、范围），把「一些」「大概」换成明确值。",
+                    "Add one or two concrete facts (numbers, objects, scope)."),
+    "structure": ("指定成品结构：分几段、每段讲什么，或直接给一个成品骨架。",
+                  "Specify the deliverable structure: how many sections, what each covers."),
+    "constraints": ("补上篇幅、语气、渠道或禁区（例如「300 字以内、发小红书、不夸大」）。",
+                    "Add length, tone, channel or red lines."),
+    "verifiability": ("给出验收标准：怎样算完成、怎样算合格，便于自己回头检查。",
+                      "Define acceptance: what counts as done and as good."),
+}
+_ADVICE_FALLBACK = ("结构已较完备；若还想更准，补一个真实案例或一组数据即可。",
+                    "Structure is solid; add one real case or a set of data to sharpen it.")
+_ADVICE_WEAK = 85      # 低于此分才算「弱项」，最多给 2 条
+
+
+def _advice(score: dict, zh: bool) -> dict:
+    """v1.5 改进建议：只读 score.dims，挑最弱 1–2 维给可执行动作；不改评分口径。"""
+    dims = [d for d in (score.get("dims") or []) if d.get("key") in _ADVICE]
+    weakest = sorted(dims, key=lambda d: d.get("after", 0))[:2]
+    picked = [d for d in weakest if d.get("after", 0) < _ADVICE_WEAK]
+    if not picked:
+        text, text_en = _ADVICE_FALLBACK
+        return {"items": [], "fallback": text if zh else text_en}
+    items = []
+    for dim in picked:
+        text, text_en = _ADVICE[dim["key"]]
+        items.append({"key": dim["key"], "label": dim.get("label", ""),
+                      "value": dim.get("after", 0), "action": text if zh else text_en})
+    return {"items": items, "fallback": ""}
+
+
 def _changes(analysis: Analysis, profile: Profile, blocks: list[dict]) -> dict:
     """v1.5 变化摘要：把「这次增强补了什么」结构化成四类，供前端与宿主展示。
 
@@ -153,6 +186,7 @@ def enhance(payload: dict | None, max_chars: int = MAX_CHARS,
         "score": score,
         "blocks": blocks,
         "changes": _changes(analysis, profile, blocks),
+        "advice": _advice(score, profile.zh),
         "truncated": opts["truncated"],
         "elapsed_ms": round((time.perf_counter() - started) * 1000, 2),
     }
@@ -231,6 +265,7 @@ def stream(payload: dict | None, pace: float = 0.006,
                     "lang": profile.lang, "format": profile.fmt},
         "score": score,
         "changes": _changes(analysis, profile, blocks),
+        "advice": _advice(score, zh),
         "truncated": opts["truncated"],
     }
     if analysis.image is not None:

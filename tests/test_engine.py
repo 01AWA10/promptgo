@@ -205,6 +205,49 @@ class TestStream(unittest.TestCase):
         self.assertEqual(uniq[-1], "questions")
 
 
+class TestAdvice(unittest.TestCase):
+    """v1.5 阶段 2：把「给分」变成「给方向」，但不改评分口径。"""
+
+    KEYS = ("clarity", "specificity", "structure", "constraints", "verifiability")
+
+    def test_weakest_dimensions_get_actions(self):
+        r = enhance({"text": "写个文案"})
+        advice = r["advice"]
+        self.assertIn("items", advice)
+        self.assertIn("fallback", advice)
+        self.assertTrue(1 <= len(advice["items"]) <= 2, advice)
+        for item in advice["items"]:
+            self.assertIn(item["key"], self.KEYS)
+            self.assertTrue(item["action"], item)
+            self.assertLess(item["value"], 85, "只对弱项给建议")
+        weak = sorted((d for d in r["score"]["dims"] if d["after"] < 85),
+                      key=lambda d: d["after"])
+        self.assertEqual(advice["items"][0]["key"], weak[0]["key"], "首条建议应指向最弱维度")
+
+    def test_fallback_when_all_dimensions_strong(self):
+        """各维都够高时不硬凑建议，给通用兜底——否则就是「正确的废话」。"""
+        from engine.pipeline import _advice
+        strong = {"dims": [{"key": k, "label": k, "after": 95} for k in self.KEYS]}
+        zh = _advice(strong, True)
+        en = _advice(strong, False)
+        self.assertEqual(zh["items"], [])
+        self.assertIn("案例", zh["fallback"])
+        self.assertIn("real case", en["fallback"])
+
+    def test_advice_does_not_change_score(self):
+        """建议只消费评分结果：同样输入，score 与 advice 互不影响。"""
+        r = enhance({"text": "写个文案"})
+        self.assertEqual(set(r["score"]),
+                         {"before", "after", "delta", "grade_before", "grade_after",
+                          "skeleton", "dims"})
+
+    def test_stream_result_carries_advice(self):
+        events = list(stream({"text": "写个文案"}, pace=0))
+        result = next(data for name, data in events if name == "result")
+        self.assertIn("advice", result)
+        self.assertIn("items", result["advice"])
+
+
 class TestScore(unittest.TestCase):
     def test_vague_scores_low(self):
         self.assertLess(score("随便写点")["total"], 55)

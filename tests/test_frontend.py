@@ -101,12 +101,15 @@ class ComponentChangesTestCase(unittest.TestCase):
         src = COMPONENT.read_text(encoding="utf-8")
         self.assertIn("changes: ev.data.changes", src, "SSE 分支没把 changes 交出去")
         self.assertIn("changes: payload.changes || null", src, "pe:result 没带 changes")
+        self.assertIn("advice: ev.data.advice", src, "SSE 分支没把 advice 交出去")
+        self.assertIn("advice: payload.advice || null", src, "pe:result 没带 advice")
 
     def test_changes_rendered_compactly(self):
         src = COMPONENT.read_text(encoding="utf-8")
         self.assertIn('class="pg-changes"', src)
-        self.assertIn("_renderChanges(payload.changes)", src)
+        self.assertIn("_renderChanges(payload.changes, payload.advice)", src)
         self.assertIn(".pg-changes:not(:empty)", src, "空内容应自动隐藏，别留空壳")
+        self.assertIn('"<p>建议 "', src, "建议应并进同一块，而不是另起一块")
 
 
 class DemoPageTestCase(unittest.TestCase):

@@ -666,7 +666,8 @@
               this._renderNav(ev.data.sections);
             } else if (ev.event === "result") {
               this._applyResult({ ok: true, enhanced: ev.data.enhanced, score: ev.data.score,
-                analysis: ev.data.analysis, changes: ev.data.changes }, performance.now() - started);
+                analysis: ev.data.analysis, changes: ev.data.changes,
+                advice: ev.data.advice }, performance.now() - started);
             } else if (ev.event === "error") {
               throw new Error(ev.data.message || ev.data.code || "增强失败");
             }
@@ -707,7 +708,7 @@
       this._setDot("ok");
 
       if (payload.analysis) this._renderChips(payload.analysis);
-      this._renderChanges(payload.changes);
+      this._renderChanges(payload.changes, payload.advice);
       if (payload.score) this._renderScore(payload.score);
       this._feedback("enhance", {});
       if (this._health) {
@@ -720,6 +721,7 @@
         analysis: payload.analysis || null,
         score: payload.score || null,
         changes: payload.changes || null,
+        advice: payload.advice || null,
         sections: this._sections || [],
         elapsed_ms: elapsed ? Math.round(elapsed) : null
       });
@@ -775,17 +777,26 @@
       this._els.chips.innerHTML = chips.join("");
     }
 
-    _renderChanges(ch) {
-      // v1.5：一行讲清「补了几段 · 识别成什么 · 还有几项待确认」，模糊词另起一行
-      // 空内容时靠 CSS :not(:empty) 自动隐藏，省掉一份 show 状态的维护
-      var box = this._els.changes;
-      if (!ch) { box.innerHTML = ""; return; }
-      var c = ch.confirmed || {};
-      var bits = [c.intent_label, c.domain_label, c.channel, c.tone, c.scene_label, c.ratio].filter(Boolean);
-      var q = (ch.open_questions || {}).count || 0;
-      box.innerHTML = "<p>补 <b>" + (ch.added_sections || []).length + "</b> 段 · " + esc(bits.join(" · ")) +
-        (q ? " · 待确认 <b>" + q + "</b> 项" : "") + "</p>" +
-        ((ch.cleared_vague || []).length ? "<p>去除模糊 " + esc(ch.cleared_vague.join("、")) + "</p>" : "");
+    _renderChanges(ch, ad) {
+      // v1.5：变化摘要与改进建议合成一块——「补了哪些段 / 待确认几项」后面紧跟「最该补什么」
+      // 空内容靠 CSS :not(:empty) 自动隐藏，不维护 show 状态
+      var box = this._els.changes, h = "";
+      if (!ch && !ad) { box.innerHTML = ""; return; }
+      if (ch) {
+        var c = ch.confirmed || {};
+        var bits = [c.intent_label, c.domain_label, c.channel, c.tone, c.scene_label, c.ratio]
+          .filter(Boolean);
+        var q = (ch.open_questions || {}).count || 0;
+        h += "<p>补 <b>" + (ch.added_sections || []).length + "</b> 段 · " + esc(bits.join(" · ")) +
+          (q ? " · 待确认 <b>" + q + "</b> 项" : "") + "</p>";
+        if ((ch.cleared_vague || []).length) {
+          h += "<p>去除模糊 " + esc(ch.cleared_vague.join("、")) + "</p>";
+        }
+      }
+      var act = ((ad && ad.items) || [])[0];
+      if (act) h += "<p>建议 " + esc(act.action) + "</p>";
+      else if (ad && ad.fallback) h += "<p>建议 " + esc(ad.fallback) + "</p>";
+      box.innerHTML = h;
     }
 
     _renderScore(score) {
@@ -869,7 +880,7 @@
     _reset() {
       this._els.input.value = "";
       this._els.chips.innerHTML = "";
-      this._renderChanges(null);
+      this._renderChanges(null, null);
       this._renderNav(null);
       this._els.result.classList.remove("show");
       this._els.score.classList.remove("show");

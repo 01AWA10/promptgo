@@ -117,7 +117,8 @@ async function check(name, fn) {
 await check("暴露 internals 与版本号", () => {
   assert.equal(typeof I.parseFrame, "function");
   assert.equal(typeof I.drainFrames, "function");
-  assert.ok(/^\d+\.\d+\.\d+$/.test(PE.version), "version 形如 1.0.0");
+  // 允许预发布后缀（如 1.5.0-alpha）：v1.5 起会有 alpha / beta
+assert.ok(/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(PE.version), "version 形如 1.0.0 或 1.5.0-alpha");
 });
 
 await check("parseFrame 解析 event + data", () => {

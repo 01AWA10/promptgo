@@ -32,8 +32,8 @@ SMOKE = ROOT / "tests" / "frontend" / "smoke.mjs"
 DEMO = ROOT / "web" / "demo" / "index.html"        # 使用者入口：输入 → 增强 → 结果回填
 DEV_PAGE = ROOT / "web" / "demo" / "dev.html"      # 开发者视图：字段表、事件总线、接入代码
 SIZE_BUDGET = 44 * 1024   # 2026-11-12 由 40 KB 上调：导航与筛选维度落地后余量不足
-V15_BASELINE = 41_529     # v1.3.2 发布时的组件体积
-V15_BUDGET = 3_400        # v1.5 改造分项预算合计（A 1,200 / B 393 / C+E 1,724 / P2-1 顺延）
+V16_BASELINE = 41_808     # v1.6.0 瘦身后的组件体积（原 v1.5 为 44,853）
+V16_HEADROOM = 3 * 1024   # v1.6 起恢复「余量 ≥3 KB」硬门槛
 
 
 def find_node() -> str | None:
@@ -60,17 +60,16 @@ class ComponentBudgetTestCase(unittest.TestCase):
         size = COMPONENT.stat().st_size
         self.assertLessEqual(size, SIZE_BUDGET, f"组件 {size} B 已超出 {SIZE_BUDGET} B")
 
-    def test_component_within_v15_budget(self):
-        """v1.5 期间的门槛：以 v1.3.2 为基线，改造累计增量不得超过 3,000 B。
+    def test_component_within_v16_headroom(self):
+        """v1.6：恢复「余量 ≥3 KB」硬门槛，防止后续改动继续吃掉 44 KB 预算。
 
-        为什么不再用固定余量：改造方案的分项预算（A/B/C）本身就吃余量，
-        固定 3 KB 与「累计 ≤3,000 B」互相矛盾；这里改为按预算卡，
-        44 KB 总预算仍由 test_component_within_size_budget 兜底。
+        v1.5 的「基线 + 分项预算」已完成使命；v1.6 瘦身后改为固定余量，
+        与 test_component_within_size_budget 一起守住总预算。
         """
         size = COMPONENT.stat().st_size
-        ceiling = V15_BASELINE + V15_BUDGET
+        ceiling = SIZE_BUDGET - V16_HEADROOM
         self.assertLessEqual(size, ceiling,
-                             f"组件 {size} B 超出 v1.5 预算（上限 {ceiling} B，基线 {V15_BASELINE}）")
+                             f"组件 {size} B 超出 v1.6 门槛（上限 {ceiling} B，基线 {V16_BASELINE}）")
 
     def test_component_has_section_nav(self):
         """P2-6：章节导航容器、选择器与 plan 事件驱动三者必须同时存在。"""

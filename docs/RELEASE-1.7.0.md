@@ -57,6 +57,7 @@
 | 组件 | **41,802 B**（gzip 12,126 B）；功能代码零改动，仅版本号同步 |
 | 出网 | 组件内 `fetch(` 仍为 **5 处** |
 | HTTP 冒烟 | `/v1/enhance` 传 `scenario=email` 返回 `intent=office / scenario=email / label=邮件` |
+| CI | 四组合（ubuntu/windows × py3.11/3.13）全绿（run 47039782185） |
 
 ## 5. 交付矩阵
 

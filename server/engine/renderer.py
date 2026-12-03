@@ -10,7 +10,8 @@ from dataclasses import dataclass
 
 from . import visual
 from .analyzer import Analysis
-from .templates import DOMAIN_HINTS, MODE_HINTS, OUTLINES, TEMPLATES
+from .templates import (DOMAIN_HINTS, MODE_HINTS, OFFICE_OUTLINES, OFFICE_TEMPLATES,
+                        OUTLINES, TEMPLATES)
 
 INTENT_VERB = {
     "coding": ("实现", "implement"),
@@ -24,6 +25,7 @@ INTENT_VERB = {
     "agent": ("设计", "design"),
     "review": ("审查", "review"),
     "product": ("起草", "draft"),
+    "office": ("撰写", "draft"),
     "image": ("生成", "generate"),
     "general": ("完成", "complete"),
 }
@@ -40,6 +42,7 @@ INTENT_DELIVERABLE = {
     "agent": ("可直接使用的智能体系统提示词", "ready-to-use system prompt for an agent"),
     "review": ("带优先级的问题清单与修复建议", "prioritized issue list with concrete fixes"),
     "product": ("可直接评审的需求文档", "review-ready requirement document"),
+    "office": ("可直接发送或发布的办公文档", "ready-to-send office document"),
     "image": ("可直接粘贴的绘图提示词", "paste-ready image prompt"),
     "general": ("可直接使用的交付物", "directly usable deliverable"),
 }
@@ -55,6 +58,21 @@ class Profile:
     @property
     def zh(self) -> bool:
         return self.lang == "zh"
+
+
+def _template(analysis: Analysis) -> dict:
+    """办公意图按文种取模板，其余沿用意图模板；未知文种回落到办公兜底。"""
+    if analysis.intent == "office":
+        return OFFICE_TEMPLATES.get(analysis.scenario, OFFICE_TEMPLATES["general"])
+    return TEMPLATES.get(analysis.intent, TEMPLATES["general"])
+
+
+def _outline(analysis: Analysis, zh: bool) -> list[str]:
+    if analysis.intent == "office":
+        entry = OFFICE_OUTLINES.get(analysis.scenario) or OFFICE_OUTLINES["general"]
+    else:
+        entry = OUTLINES.get(analysis.intent) or OUTLINES.get("general") or {}
+    return entry.get("zh" if zh else "en") or []
 
 
 def _topic(analysis: Analysis) -> str:
@@ -83,7 +101,7 @@ def _format(analysis: Analysis, profile: Profile) -> str:
     zh = profile.zh
     if values:
         return values[0]
-    tpl = TEMPLATES.get(analysis.intent, TEMPLATES["general"])
+    tpl = _template(analysis)
     return tpl["output_zh" if zh else "output_en"]
 
 
@@ -101,6 +119,10 @@ def _objective(analysis: Analysis, profile: Profile) -> str:
     verb = INTENT_VERB[analysis.intent][idx]
     deliverable = INTENT_DELIVERABLE[analysis.intent][idx]
     topic = _topic(analysis)
+    if analysis.intent == "office" and analysis.scenario_label:
+        topic = analysis.scenario_label
+        deliverable = (("可直接发送的" + analysis.scenario_label) if zh
+                       else ("ready-to-send " + analysis.scenario_label))
     audience = _audience(analysis, zh)
     source = _quote_source(analysis.text, zh)
     if zh:
@@ -117,8 +139,11 @@ def _objective(analysis: Analysis, profile: Profile) -> str:
 def _context(analysis: Analysis, profile: Profile) -> str:
     zh = profile.zh
     lines: list[str] = []
-    lines.append(("任务类型：" if zh else "Task type: ") + analysis.intent_label
-                 + ("｜领域：" if zh else " | domain: ") + analysis.domain_label)
+    head = ("任务类型：" if zh else "Task type: ") + analysis.intent_label
+    if analysis.intent == "office" and analysis.scenario_label:
+        head += ("｜文种：" if zh else " | document type: ") + analysis.scenario_label
+    head += ("｜领域：" if zh else " | domain: ") + analysis.domain_label
+    lines.append(head)
     if analysis.constraints:
         pairs = [f"{c.label}={c.value}" for c in analysis.constraints]
         prefix = "已知约束：" if zh else "Known constraints: "
@@ -137,7 +162,7 @@ def _context(analysis: Analysis, profile: Profile) -> str:
 
 def _steps(analysis: Analysis, profile: Profile) -> str:
     zh = profile.zh
-    tpl = TEMPLATES.get(analysis.intent, TEMPLATES["general"])
+    tpl = _template(analysis)
     steps = tpl["steps_zh" if zh else "steps_en"]
     if profile.intensity == "light":
         steps = steps[:3]
@@ -149,8 +174,7 @@ def _steps(analysis: Analysis, profile: Profile) -> str:
 
     # 骨架细化：步骤回答「怎么做」，骨架回答「成品长什么样」。
     # concise 模式只保留过程步骤，避免与「极致精简」的定位冲突。
-    entry = OUTLINES.get(analysis.intent) or OUTLINES.get("general") or {}
-    outline = entry.get("zh" if zh else "en") or []
+    outline = _outline(analysis, zh)
     if outline and profile.mode != "concise":
         lines.append("")
         lines.append("输出骨架（成品按此顺序成文，不得跳节）：" if zh
@@ -209,7 +233,7 @@ def _output_contract(analysis: Analysis, profile: Profile) -> str:
 
 
 def _selfcheck(analysis: Analysis, profile: Profile) -> str:
-    tpl = TEMPLATES.get(analysis.intent, TEMPLATES["general"])
+    tpl = _template(analysis)
     zh = profile.zh
     checks = list(tpl["selfcheck_zh" if zh else "selfcheck_en"])
     checks += (["所有【待确认】项已显式列出", "结论与约束之间无冲突"] if zh
@@ -293,7 +317,7 @@ def build_blocks(analysis: Analysis, profile: Profile) -> list[dict]:
         # 绘图模型不识别「角色/步骤/自检」：图像分支只输出一段可直接粘贴的提示词
         return [{"key": "prompt", "title": "提示词" if zh else "Prompt",
                  "body": image_prompt(analysis, profile)}]
-    tpl = TEMPLATES.get(analysis.intent, TEMPLATES["general"])
+    tpl = _template(analysis)
 
     bodies = {
         "role": tpl["role_zh" if zh else "role_en"],

@@ -119,7 +119,7 @@ class ServerTestCase(unittest.TestCase):
     def test_meta_exposes_recognition_lists(self):
         """宿主应能直接枚举识别清单，而不是在客户端硬编码。"""
         data = request(self.port, "GET", "/v1/meta").json()
-        self.assertEqual(len(data["intents"]), 13, "12 个文本意图 + image")
+        self.assertEqual(len(data["intents"]), 14, "13 个文本意图 + image")
         self.assertEqual(len(data["domains"]), 23, "22 个领域 + general 兜底")
         self.assertGreaterEqual(len(data["channels"]), 30)
         self.assertGreaterEqual(len(data["tones"]), 35)

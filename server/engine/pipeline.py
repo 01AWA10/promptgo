@@ -16,7 +16,7 @@ from .analyzer import (
 )
 from .renderer import Profile, assemble, build_blocks
 from .scorer import compare
-from .templates import MODE_HINTS
+from .templates import MODE_HINTS, OFFICE_SCENARIOS
 
 MAX_CHARS = 8000
 VALID_MODES = ("struct", "concise", "creative", "academic", "code", "agent")
@@ -68,16 +68,19 @@ def normalize(payload: dict | None, max_chars: int = MAX_CHARS,
     ratio = ratio.strip() if isinstance(ratio, str) else None
     if ratio not in visual.RATIOS:
         ratio = None
+    scenario = str(payload.get("scenario") or "").lower()
+    if scenario not in OFFICE_SCENARIOS:
+        scenario = None
 
     return {"text": text, "mode": mode, "intensity": intensity, "format": fmt,
-            "lang": lang, "platform": platform, "ratio": ratio,
+            "lang": lang, "platform": platform, "ratio": ratio, "scenario": scenario,
             "truncated": len(payload.get("text") or "") > max_chars}
 
 
 def _analyze_checked(text: str, lang: str, platform: str, ratio: str | None,
-                     enable_image: bool = True):
+                     enable_image: bool = True, scenario: str | None = None):
     """分析 + 安全前置拦截：红线在生成提示词之前拦下，不写进负面词（规范 §8）。"""
-    analysis = analyze(text, lang, platform, ratio, enable_image=enable_image)
+    analysis = analyze(text, lang, platform, ratio, enable_image=enable_image, scenario=scenario)
     image = analysis.image
     if image and image["safety"]["blocked"]:
         reasons = "、".join(image["safety"]["reasons"])
@@ -88,8 +91,8 @@ def _analyze_checked(text: str, lang: str, platform: str, ratio: str | None,
 
 def _run(text: str, mode: str, intensity: str, fmt: str, lang: str,
          platform: str = "generic", ratio: str | None = None,
-         enable_image: bool = True):
-    analysis = _analyze_checked(text, lang, platform, ratio, enable_image)
+         enable_image: bool = True, scenario: str | None = None):
+    analysis = _analyze_checked(text, lang, platform, ratio, enable_image, scenario)
     profile = Profile(mode=mode, lang=analysis.lang, intensity=intensity, fmt=fmt)
     blocks = build_blocks(analysis, profile)
     enhanced = assemble(blocks, fmt)
@@ -141,6 +144,10 @@ def _changes(analysis: Analysis, profile: Profile, blocks: list[dict]) -> dict:
         "intent": data["intent"], "intent_label": data["intent_label"],
         "domain": data["domain"], "domain_label": data["domain_label"],
     }
+    # 办公文种只在 office 意图下带出；组件当前不读取，宿主可按需展示
+    if data["intent"] == "office" and data.get("scenario"):
+        confirmed["scenario"] = data["scenario"]
+        confirmed["scenario_label"] = data.get("scenario_label", "")
     # 图像分支没有「渠道/语气」概念，硬塞只会让摘要失真（会把「海报」当渠道显示）
     if data["intent"] != "image":
         if channels:
@@ -175,7 +182,7 @@ def enhance(payload: dict | None, max_chars: int = MAX_CHARS,
     started = time.perf_counter()
     analysis, profile, blocks, enhanced = _run(
         opts["text"], opts["mode"], opts["intensity"], opts["format"], opts["lang"],
-        opts["platform"], opts["ratio"], enable_image)
+        opts["platform"], opts["ratio"], enable_image, opts["scenario"])
     score = compare(opts["text"], enhanced, profile.zh)
     result = {
         "original": opts["text"],
@@ -219,7 +226,7 @@ def stream(payload: dict | None, pace: float = 0.006,
 
     # 先分析再推首个事件：安全拦截必须在任何片段下发之前发生
     analysis = _analyze_checked(opts["text"], opts["lang"], opts["platform"], opts["ratio"],
-                                enable_image)
+                                enable_image, opts["scenario"])
     zh = analysis.lang == "zh"
     yield "stage", {"stage": "analyze", "progress": 10, "label": "解析意图、约束与信息缺口"}
     yield "analysis", analysis.as_dict()

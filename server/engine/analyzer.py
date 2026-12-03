@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from typing import Iterable
 
 from . import visual
+from .templates import OFFICE_SCENARIO_LABEL, OFFICE_SCENARIOS
 
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 LATIN_WORD_RE = re.compile(r"[A-Za-z]+")
@@ -82,6 +83,13 @@ INTENT_KEYWORDS: dict[str, tuple[str, ...]] = {
     "product": (
         "prd", "需求文档", "用户故事", "功能设计", "原型图", "mvp",
         "产品需求", "需求清单", "迭代计划", "埋点",
+    ),
+    # —— 办公文种：顶层只设一个 office，具体文种由 _office_detect 细分 ——
+    # 关键词只做初筛；真正的改判看「产出动词 + 文种名词」，负向词另行排除。
+    "office": (
+        "邮件", "会议纪要", "会议记录", "周报", "日报", "月报", "通知", "公告",
+        "工作汇报", "工作报告", "汇报材料", "述职报告", "总结报告", "项目总结",
+        "ppt大纲", "幻灯片", "演示文稿", "商务信函",
     ),
     # —— 图像意图：只收「产出物是图」的强词；「海报」「封面」单出现不足以判图像，
     #    真正的判定见 `_is_image_request`（产物词 + 创作动词/视觉描述双条件）——
@@ -184,7 +192,7 @@ DOMAIN_PRIORITY = ("security", "auto", "energy", "tech", "medical", "legal", "fi
                    "agriculture", "service", "marketing", "general")
 
 INTENT_PRIORITY = ("review", "image", "coding", "translate", "summarize", "marketing",
-                   "product", "analysis", "plan", "agent", "writing", "qa")
+                   "product", "office", "analysis", "plan", "agent", "writing", "qa")
 
 # 评审类动词是强信号：这类请求会同时命中 coding/marketing 的内容词，
 # 纯比分会把「评审这段代码」误判成「编写代码」。
@@ -193,6 +201,45 @@ REVIEW_MARKERS = ("评审", "审查", "走查", "code review", "pull request")
 # 影视/短视频脚本同样命中 coding 的「脚本」字样，但产出是文案而非程序，
 # 命中这些标记时改判 content writing，避免套用工程骨架。
 SCRIPT_MARKERS = ("分镜", "剧本", "短剧", "口播", "台词", "脚本大纲")
+
+# —— 办公文种识别 ——
+# 与「写邮件营销」「钓鱼邮件」「邮件发送脚本」区分：先排除明显不属于办公写作的场景。
+OFFICE_MARKERS: dict[str, tuple[str, ...]] = {
+    "presentation": ("ppt", "幻灯片", "演示文稿", "路演", "汇报材料", "汇报页",
+                     "slide", "deck", "presentation"),
+    "minutes": ("会议纪要", "会议记录", "纪要", "参会人", "决议", "待办",
+                "meeting minutes", "meeting notes"),
+    "weekly": ("周报", "日报", "月报", "周工作总结", "工作周报",
+               "weekly report", "daily report", "monthly report", "weekly update"),
+    "notice": ("通知", "公告", "通报", "放假安排", "值班表",
+               "notice", "announcement", "memo", "bulletin"),
+    "report": ("工作汇报", "汇报", "总结报告", "述职报告", "项目总结",
+               "经营分析报告", "分析报告", "report", "briefing", "status report",
+               "summary report"),
+    "email": ("邮件", "致信", "回信", "商务信函", "主题行", "抄送",
+              "email", "e-mail", "subject line"),
+}
+OFFICE_STANDALONE = ("minutes", "weekly", "notice", "presentation")
+OFFICE_VERBS = ("写", "起草", "拟", "编制", "整理", "生成", "做", "输出", "准备",
+                "回复", "发", "制作", "搭建",
+                "write", "draft", "prepare", "create", "compose", "produce",
+                "make a", "make an", "send", "reply")
+OFFICE_NEGATIVE = ("钓鱼邮件", "诈骗邮件", "营销邮件", "推广邮件", "邮件营销", "edm",
+                   "smtp", "邮件服务器", "邮件发送脚本", "发送邮件脚本", "邮件模板代码",
+                   "邮件列表", "phishing email", "spam email", "email marketing",
+                   "email blast", "email script", "newsletter", "make sense")
+# 这些意图更具体，办公文种不能把它们抢走（除非 API 显式指定 scenario）
+_OFFICE_PROTECTED = ("image", "review", "coding", "translate", "marketing", "agent", "qa")
+# 办公文种的必问槽位：比通用模板更关注事实、截止与目的，不强行要求语气/篇幅。
+OFFICE_REQUIRED_SLOTS = {
+    "email": ("audience", "purpose", "facts", "deadline"),
+    "minutes": ("facts", "deadline"),
+    "weekly": ("facts", "deadline"),
+    "notice": ("audience", "facts", "deadline"),
+    "report": ("audience", "facts", "deadline"),
+    "presentation": ("audience", "purpose", "facts", "deadline"),
+    "general": ("audience", "purpose", "facts", "deadline"),
+}
 
 INTENT_LABEL = {
     "coding": ("代码与工程", "coding & engineering"),
@@ -206,6 +253,7 @@ INTENT_LABEL = {
     "agent": ("智能体设定", "agent setup"),
     "review": ("评审与走查", "review & audit"),
     "product": ("产品需求", "product requirements"),
+    "office": ("办公文档", "office document"),
     "image": ("图像提示词", "image prompt"),
     "general": ("通用任务", "general task"),
 }
@@ -316,6 +364,9 @@ SLOT_QUESTIONS = {
     ("zh", "success"): "怎样算这次输出合格？给出 2–3 条可检验的验收标准。",
     ("zh", "input"): "需要处理的具体材料是什么？请粘贴原文片段或关键数据。",
     ("zh", "scope"): "范围边界是什么？哪些必须包含、哪些明确不要写。",
+    ("zh", "purpose"): "这份办公文档要达成什么目的？例如告知、请求审批、推动决策或同步进展。",
+    ("zh", "facts"): "必须写进文档的关键事实是什么？时间、地点、人物、金额、决议或数据。",
+    ("zh", "deadline"): "截止时间、生效时间或会议时间是什么？",
     ("zh", "channel"): "内容投放在哪个渠道？不同渠道的字数、开头与行动号召写法差异很大。",
     ("zh", "subject"): "画面上要出现什么主体？请说清对象、数量与状态（如「一位骑车穿过老街的年轻人」）。",
     ("en", "audience"): "Who is the audience? Role, seniority, and what they care about.",
@@ -326,6 +377,9 @@ SLOT_QUESTIONS = {
     ("en", "success"): "How do we judge success? Give 2-3 checkable acceptance criteria.",
     ("en", "input"): "What source material should be processed? Paste the text or key data.",
     ("en", "scope"): "What are the boundaries? Must-include vs. explicitly exclude.",
+    ("en", "purpose"): "What should this office document achieve? E.g. inform, request approval, drive a decision or share progress.",
+    ("en", "facts"): "Which facts must appear? Time, place, people, amounts, decisions or data.",
+    ("en", "deadline"): "What is the deadline, effective date or meeting time?",
     ("en", "channel"): "Where will this be published? Length, hook and CTA differ sharply per channel.",
     ("en", "subject"): "What exactly should appear in the frame? Name the object, count and state.",
 }
@@ -342,6 +396,7 @@ REQUIRED_SLOTS = {
     "agent": ("context", "format", "success"),
     "review": ("context", "format", "success"),
     "product": ("audience", "scope", "success"),
+    "office": ("audience", "purpose", "facts", "deadline"),
     # 图像只有一个真正必须问的槽位：主体。其余一律走默认值（规范 §6）。
     "image": ("subject",),
     "general": ("audience", "length", "format"),
@@ -378,6 +433,9 @@ class Analysis:
     vague_hits: list[str] = field(default_factory=list)
     numbers: list[str] = field(default_factory=list)
     truncated: dict[str, int] = field(default_factory=dict)   # kind → 超出上限被丢弃的条数
+    # 仅 intent=office 时非空：办公文种（email/minutes/weekly/notice/report/presentation）
+    scenario: str = ""
+    scenario_label: str = ""
     # 仅 intent=image 时非空：8 段切分、默认值来源、裁剪记录与安全结论（契约 §9.2）
     image: dict | None = None
 
@@ -401,6 +459,9 @@ class Analysis:
             "vague": self.vague_hits,
             "truncated": self.truncated,
         }
+        if self.scenario:
+            data["scenario"] = self.scenario
+            data["scenario_label"] = self.scenario_label
         if self.image is not None:
             data["image"] = self.image
         return data
@@ -593,7 +654,7 @@ def _has_context(text: str, lang: str) -> bool:
 
 
 def _find_missing(intent: str, lang: str, constraints: list[Constraint],
-                  text: str) -> list[dict]:
+                  text: str, scenario: str = "") -> list[dict]:
     have = {c.kind for c in constraints}
     if _has_context(text, lang):
         have.add("context")
@@ -603,12 +664,26 @@ def _find_missing(intent: str, lang: str, constraints: list[Constraint],
         have.add("input")
     if re.search(r"(只要|仅限|不要|排除|除了|不含|exclude|avoid)", text, re.I):
         have.add("scope")
+    # 办公文种：事实/截止/目的不靠「背景长度」推断，能命中就视为已给
+    if re.search(r"(为了|目的是|希望|需要|请.*?(确认|审批|参加|回复|配合)|用于|以便)", text, re.I):
+        have.add("purpose")
+    if NUMBER_RE.search(text) or re.search(
+            r"(如下|附件|名单|议程|决议|数据|金额|预算|地点|负责人|人物)", text, re.I):
+        have.add("facts")
+    if re.search(r"(截止|之前|前完成|生效|有效期|今天|明天|本周|下周|"
+                 r"周[一二三四五六日天]|\d{1,2}月\d{1,2}日|\d{4}-\d{1,2}-\d{1,2})", text, re.I):
+        have.add("deadline")
     # 图像场景只有主体必须问：能从原话剥出主体就不再追问（规范 §6）
     if intent == "image" and len(re.sub(r"\s+", "", text)) >= 4:
         have.add("subject")
 
+    if intent == "office":
+        required = OFFICE_REQUIRED_SLOTS.get(scenario or "general",
+                                             OFFICE_REQUIRED_SLOTS["general"])
+    else:
+        required = REQUIRED_SLOTS.get(intent, REQUIRED_SLOTS["general"])
     missing = []
-    for slot in REQUIRED_SLOTS.get(intent, REQUIRED_SLOTS["general"]):
+    for slot in required:
         if slot not in have:
             missing.append({
                 "slot": slot,
@@ -661,6 +736,17 @@ def _find_risks(text: str, lang: str, constraints: list[Constraint]) -> list[dic
                     else "Long sentence without punctuation; semantic boundaries unclear",
         })
     return risks
+
+
+def _office_detect(lowered: str) -> tuple[str, bool]:
+    """返回 (文种, 是否含产出动词)。负向词优先，避免抢走营销/安全/代码场景。"""
+    if any(w in lowered for w in OFFICE_NEGATIVE):
+        return "", False
+    has_verb = any(v in lowered for v in OFFICE_VERBS)
+    for scenario in ("presentation", "minutes", "weekly", "notice", "report", "email"):
+        if any(w in lowered for w in OFFICE_MARKERS[scenario]):
+            return scenario, has_verb
+    return "", has_verb
 
 
 # ---------------------------------------------------------------- 图像意图判定
@@ -987,7 +1073,8 @@ def _image_plan(text: str, lang: str, domain: str, platform: str = "generic",
 
 
 def analyze(text: str, lang: str = "auto", platform: str = "generic",
-            ratio: str | None = None, enable_image: bool = True) -> Analysis:
+            ratio: str | None = None, enable_image: bool = True,
+            scenario: str | None = None) -> Analysis:
     raw = (text or "").strip()
     resolved_lang = detect_lang(raw) if lang in (None, "", "auto") else (
         "en" if lang.startswith("en") else "zh")
@@ -995,10 +1082,15 @@ def analyze(text: str, lang: str = "auto", platform: str = "generic",
 
     intent_scores = _score_hits(lowered, INTENT_KEYWORDS)
     domain_scores = _score_hits(lowered, DOMAIN_KEYWORDS)
+    office_scenario, office_verb = _office_detect(lowered)
     intent = _pick(intent_scores, INTENT_PRIORITY, "general")
     # 关键词只做初筛：「画个流程图」会命中 image 词，但双条件不成立，回退到次优意图
     if intent == "image" and not _is_image_request(lowered):
         intent_scores.pop("image", None)
+        intent = _pick(intent_scores, INTENT_PRIORITY, "general")
+    # 负向办公词（钓鱼邮件/营销邮件/邮件脚本）不能因为命中「邮件」就落到 office
+    if intent == "office" and not office_scenario:
+        intent_scores.pop("office", None)
         intent = _pick(intent_scores, INTENT_PRIORITY, "general")
     if intent != "review" and any(marker in lowered for marker in REVIEW_MARKERS):
         intent = "review"
@@ -1012,11 +1104,31 @@ def analyze(text: str, lang: str = "auto", platform: str = "generic",
     # 图像意图放在评审之后：写「评审这张海报」仍走 review，不因产物词改判
     elif intent != "review" and _is_image_request(lowered):
         intent = "image"
-    domain = _pick(domain_scores, DOMAIN_PRIORITY, "general")
 
+    forced_scenario = scenario if scenario in OFFICE_SCENARIOS else ""
+    if forced_scenario:
+        # API 显式指定文种时，以调用方为准
+        intent = "office"
+        office_scenario = forced_scenario
+    elif office_scenario and intent not in _OFFICE_PROTECTED:
+        if intent in ("summarize", "analysis") and not office_verb:
+            pass
+        elif office_verb or office_scenario in OFFICE_STANDALONE or intent == "office":
+            intent = "office"
+    if intent != "office":
+        office_scenario = ""
+    elif not office_scenario:
+        office_scenario = "general"
+
+    domain = _pick(domain_scores, DOMAIN_PRIORITY, "general")
     constraints, truncated = _extract_constraints(raw, resolved_lang)
     keywords = _extract_keywords(raw, resolved_lang)
     entities = _extract_entities(raw)
+    scenario_label = ""
+    if office_scenario:
+        zh_label, en_label = OFFICE_SCENARIO_LABEL.get(office_scenario,
+                                                       OFFICE_SCENARIO_LABEL["general"])
+        scenario_label = zh_label if resolved_lang == "zh" else en_label
     analysis = Analysis(
         text=raw,
         lang=resolved_lang,
@@ -1033,9 +1145,11 @@ def analyze(text: str, lang: str = "auto", platform: str = "generic",
         vague_hits=[w for w in (VAGUE_EN if resolved_lang == "en" else VAGUE_ZH)
                     if w in lowered][:6],
         numbers=NUMBER_RE.findall(raw)[:8],
+        scenario=office_scenario,
+        scenario_label=scenario_label,
     )
     if intent == "image":
         analysis.image = _image_plan(raw, resolved_lang, domain, platform, ratio)
-    analysis.missing = _find_missing(intent, resolved_lang, constraints, raw)
+    analysis.missing = _find_missing(intent, resolved_lang, constraints, raw, office_scenario)
     analysis.risks = _find_risks(raw, resolved_lang, constraints)
     return analysis

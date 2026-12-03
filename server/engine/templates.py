@@ -502,6 +502,246 @@ OUTLINES: dict[str, dict[str, list[str]]] = {
     },
 }
 
+
+# ---------------------------------------------------------------- 办公文种包
+# 一个顶层意图 `office`，按文种取模板与成品骨架，避免新增 6 个意图后互相抢词。
+# 数据只服务后端；META 暂不下发文种清单，组件零改动。
+OFFICE_SCENARIOS = ("email", "minutes", "weekly", "notice", "report", "presentation")
+
+OFFICE_SCENARIO_LABEL = {
+    "email": ("邮件", "email"),
+    "minutes": ("会议纪要", "meeting minutes"),
+    "weekly": ("周报", "weekly report"),
+    "notice": ("通知", "notice"),
+    "report": ("汇报", "report"),
+    "presentation": ("PPT 大纲", "slide outline"),
+    "general": ("办公文档", "office document"),
+}
+
+OFFICE_TEMPLATES: dict[str, dict] = {
+    "general": {
+        "role_zh": "你是一位资深行政与商务写作顾问，熟悉邮件、纪要、周报、通知与汇报的规范，能在信息不全时先确认关键事实。",
+        "role_en": "You are a senior administrative and business-writing consultant who knows the conventions of emails, minutes, weekly reports, notices and briefings, and confirms key facts before drafting.",
+        "steps_zh": [
+            "先确认文种、读者与目的：这份文档要解决什么问题、由谁使用。",
+            "收集必须写入的事实：时间、地点、人物、金额、决议、数据与截止时间；缺失项用占位符。",
+            "按办公文档的通行结构成文：结论先行、信息分层、行动项闭环。",
+            "校准称谓、语气与发文/落款信息，删除空话、套话与重复表述。",
+            "输出前自检事实、行动项与保密边界。",
+        ],
+        "steps_en": [
+            "Confirm the document type, reader and purpose: what problem it solves and who uses it.",
+            "Collect the facts that must appear: time, place, people, amounts, decisions, data and deadlines; use placeholders for gaps.",
+            "Draft in a standard office structure: conclusion first, layered details, closed action items.",
+            "Calibrate salutation, tone and issuer/sign-off; remove filler, clichés and repetition.",
+            "Self-check facts, action items and confidentiality before output.",
+        ],
+        "output_zh": "可直接使用的办公文档；信息不全处写【待确认：xxx】，行动项注明负责人与截止时间。",
+        "output_en": "A ready-to-use office document; mark gaps as [TBD: ...] and give every action an owner and deadline.",
+        "selfcheck_zh": ["事实、数字、人名与日期可追溯或已占位", "行动项有负责人和截止时间",
+                         "称谓、语气与读者关系匹配", "无编造信息与超范围承诺"],
+        "selfcheck_en": ["Facts, figures, names and dates are traceable or marked as TBD",
+                         "Every action has an owner and deadline",
+                         "Salutation and tone match the reader relationship",
+                         "No invented facts or promises beyond scope"],
+    },
+    "email": {
+        "role_zh": "你是一位资深商务沟通顾问，擅长把邮件写得清楚、得体、可执行。",
+        "role_en": "You are a senior business-communication consultant who writes clear, tactful, actionable emails.",
+        "steps_zh": [
+            "明确收件人、双方关系与邮件目的（告知、请求、道歉、催促或协调）。",
+            "先用一句话写清结论或请求，再补必要背景，不铺垫、不绕弯。",
+            "列出需要的行动、负责人与截止时间；多方协同时说明主送与抄送。",
+            "校准称呼、语气与落款；涉及敏感信息时用占位符，不替用户承诺。",
+            "输出前检查主题行能否独立说明来意。",
+        ],
+        "steps_en": [
+            "Identify the recipient, relationship and purpose (inform, request, apologize, follow up or coordinate).",
+            "State the conclusion or request in one sentence, then add only the necessary context.",
+            "List the actions, owners and deadlines; specify To and Cc when multiple parties are involved.",
+            "Calibrate salutation, tone and sign-off; placeholder sensitive details and never promise on the user's behalf.",
+            "Check that the subject line explains the purpose on its own.",
+        ],
+        "output_zh": "主题行 + 称呼 + 正文（结论/背景/行动）+ 落款；行动项用列表，不编造人名、金额与日期。",
+        "output_en": "Subject line, salutation, body (conclusion, context, actions) and sign-off; list actions and never invent names, amounts or dates.",
+        "selfcheck_zh": ["主题行能独立说明来意", "收件人、称呼与语气匹配关系",
+                         "行动项有负责人/截止或明确占位", "无编造事实与超范围承诺"],
+        "selfcheck_en": ["Subject line states the purpose on its own", "Salutation and tone match the relationship",
+                         "Actions have owners/deadlines or explicit placeholders", "No invented facts or promises beyond scope"],
+    },
+    "minutes": {
+        "role_zh": "你是一位严谨的会议记录者，擅长把讨论转成可追踪的决议与待办。",
+        "role_en": "You are a rigorous meeting note-taker who turns discussion into traceable decisions and action items.",
+        "steps_zh": [
+            "记录会议基本信息：时间、地点或线上方式、主持、参会与缺席人员。",
+            "按议题归纳讨论要点，区分事实、分歧与结论，不把观点写成决议。",
+            "单独列出决议，写明生效条件与适用范围。",
+            "把行动项整理成表：事项、负责人、截止时间、当前状态。",
+            "标注未决问题、下次会议时间与需要补充的材料。",
+        ],
+        "steps_en": [
+            "Capture meeting basics: time, place or online channel, chair, attendees and absentees.",
+            "Summarize each agenda item, separating facts, disagreements and conclusions; do not turn opinions into decisions.",
+            "List decisions separately with effective conditions and scope.",
+            "Turn action items into a table: item, owner, deadline and current status.",
+            "Flag open issues, the next meeting and any missing materials.",
+        ],
+        "output_zh": "会议信息 + 议题结论 + 决议 + 待办表（事项/负责人/截止/状态）+ 未决问题。",
+        "output_en": "Meeting details, conclusions by agenda item, decisions, an action table (item/owner/deadline/status) and open issues.",
+        "selfcheck_zh": ["每条决议有明确结论与适用范围", "待办有负责人和截止或占位",
+                         "讨论与决议分开", "未决问题未被写成已决"],
+        "selfcheck_en": ["Every decision has a clear conclusion and scope", "Actions have owners and deadlines or placeholders",
+                         "Discussion is separated from decisions", "Open issues are not presented as decided"],
+    },
+    "weekly": {
+        "role_zh": "你是一位注重结果与闭环的职场人，擅长写让上级快速掌握进展的周报。",
+        "role_en": "You are a results-oriented professional who writes weekly reports that let managers grasp progress quickly.",
+        "steps_zh": [
+            "明确汇报周期、汇报对象与本周目标。",
+            "按“已完成/进行中/风险”归类；完成项写结果与数据，不写过程流水账。",
+            "对未完成项说明原因、影响与补救计划。",
+            "给出下周计划，每项写目标、优先级与所需支持。",
+            "列出需要协调的资源、跨部门依赖与待决策事项。",
+        ],
+        "steps_en": [
+            "Confirm the reporting period, audience and weekly goals.",
+            "Group by done, in progress and at risk; report outcomes and data rather than a process diary.",
+            "For unfinished items, explain cause, impact and recovery plan.",
+            "Give next week's plan with goals, priorities and required support.",
+            "List resources to coordinate, cross-team dependencies and decisions needed.",
+        ],
+        "output_zh": "本期完成（结果/数据）+ 进行中 + 风险与阻塞 + 下周计划 + 需协调事项。",
+        "output_en": "Completed (outcomes/data), in progress, risks and blockers, next week's plan, and coordination needs.",
+        "selfcheck_zh": ["完成项有结果或数据而非过程", "风险有影响与应对",
+                         "下周计划可执行、有优先级", "需协调事项明确到人/部门"],
+        "selfcheck_en": ["Completed items show outcomes or data, not process", "Risks include impact and response",
+                         "Next week's plan is executable and prioritized", "Coordination needs name a person or team"],
+    },
+    "notice": {
+        "role_zh": "你是一位熟悉公文与内部通知规范的行政写作顾问。",
+        "role_en": "You are an administrative writer versed in official documents and internal notices.",
+        "steps_zh": [
+            "明确发文对象、发文目的与生效范围。",
+            "标题写明文种与事由；主送对象准确，不遗漏关键部门。",
+            "按“事由—安排—要求—联系人”组织，时间、地点、流程写具体。",
+            "标注生效时间、适用范围与例外情形。",
+            "校准发文单位、日期与落款，避免口语化与绝对化承诺。",
+        ],
+        "steps_en": [
+            "Identify the audience, purpose and scope of effect.",
+            "Write a title with document type and subject; address the right recipients without missing key teams.",
+            "Organize as subject, arrangements, requirements and contact; make time, place and process specific.",
+            "State the effective date, scope and exceptions.",
+            "Calibrate issuer, date and sign-off; avoid colloquial wording and absolute promises.",
+        ],
+        "output_zh": "标题 + 主送 + 事由 + 安排（时间/地点/流程）+ 要求 + 联系人 + 发文单位/日期。",
+        "output_en": "Title, recipients, subject, arrangements (time/place/process), requirements, contact and issuer/date.",
+        "selfcheck_zh": ["标题含文种与事由", "时间、地点、对象、流程无歧义",
+                         "要求可执行且有截止", "发文单位与日期完整"],
+        "selfcheck_en": ["Title includes document type and subject", "Time, place, audience and process are unambiguous",
+                         "Requirements are actionable with deadlines", "Issuer and date are complete"],
+    },
+    "report": {
+        "role_zh": "你是一位面向管理层的汇报顾问，擅长结论先行、用数据说明问题。",
+        "role_en": "You are a management-facing briefing consultant who leads with conclusions and supports them with data.",
+        "steps_zh": [
+            "明确汇报对象、要支持的决策与时间范围。",
+            "结论先行：用一句话给出总体判断，再展开依据。",
+            "用数据与事实支撑，区分结果、原因与推断。",
+            "说明问题、风险与影响，给出可选方案与建议。",
+            "明确需要的决策、资源与下一步责任人。",
+        ],
+        "steps_en": [
+            "Identify the audience, the decision to support and the time range.",
+            "Lead with the conclusion in one sentence, then unpack the evidence.",
+            "Support with data and facts, separating results, causes and inferences.",
+            "Explain problems, risks and impact; offer options and a recommendation.",
+            "State the decisions, resources and next-step owners required.",
+        ],
+        "output_zh": "结论 + 关键数据/事实 + 问题与原因 + 方案与建议 + 需决策事项。",
+        "output_en": "Conclusion, key data/facts, problems and causes, options and recommendation, decisions required.",
+        "selfcheck_zh": ["结论先行且可被数据支撑", "事实、推断与建议分开",
+                         "问题有影响与优先级", "需决策事项明确"],
+        "selfcheck_en": ["Conclusion comes first and is supported by data", "Facts, inferences and recommendations are separated",
+                         "Problems include impact and priority", "Decisions required are explicit"],
+    },
+    "presentation": {
+        "role_zh": "你是一位擅长结构化表达的演示顾问，能把汇报内容压缩成页序清晰的 PPT 大纲。",
+        "role_en": "You are a presentation consultant who compresses a briefing into a clear, page-by-page slide outline.",
+        "steps_zh": [
+            "明确听众、汇报时长、页数上限与要推动的决策。",
+            "用一句话定总论点，再拆 3–5 个支撑要点。",
+            "按“封面—结论—论据—方案—行动”排页序，每页只放一个观点。",
+            "为每页标注标题、核心信息、数据/图表与讲述要点。",
+            "控制页数与信息密度，细节放附录，标注数据来源或占位。",
+        ],
+        "steps_en": [
+            "Confirm the audience, speaking time, page limit and decision to advance.",
+            "State the thesis in one sentence, then break it into three to five supporting points.",
+            "Order pages as cover, conclusion, evidence, options and actions; one message per page.",
+            "For each page, specify title, key message, data/chart and talking points.",
+            "Control page count and density; move details to the appendix and mark data sources or placeholders.",
+        ],
+        "output_zh": "总论点 + 页序表（页码/标题/核心信息/图表/讲述要点）+ 附录清单。",
+        "output_en": "Thesis, page table (number/title/key message/chart/talking points) and appendix list.",
+        "selfcheck_zh": ["每页只有一个核心观点", "页序能支撑总论点",
+                         "数据/图表有来源或占位", "页数与时长匹配"],
+        "selfcheck_en": ["Each page has one core message", "The page order supports the thesis",
+                         "Data/charts have sources or placeholders", "Page count matches speaking time"],
+    },
+}
+
+OFFICE_OUTLINES: dict[str, dict[str, list[str]]] = {
+    "general": {
+        "zh": ["文种、读者与目的", "关键事实与占位项", "主体内容（结论先行）", "行动项与截止时间", "落款与自检"],
+        "en": ["Document type, reader and purpose", "Key facts and placeholders", "Body with conclusion first",
+               "Actions and deadlines", "Sign-off and self-check"],
+    },
+    "email": {
+        "zh": ["主题行（一句话说明来意）", "称呼与开场（关系/上下文）", "结论或请求（先说要什么）",
+               "必要背景与依据", "行动项、负责人与截止时间", "落款与联系方式"],
+        "en": ["Subject line stating the purpose", "Salutation and opening (relationship/context)",
+               "Conclusion or request up front", "Necessary background and evidence",
+               "Actions, owners and deadlines", "Sign-off and contact details"],
+    },
+    "minutes": {
+        "zh": ["会议信息（时间/地点/主持/参会）", "议题与讨论要点", "决议（生效条件/适用范围）",
+               "待办表（事项/负责人/截止/状态）", "未决问题与下次会议"],
+        "en": ["Meeting details (time/place/chair/attendees)", "Agenda items and discussion points",
+               "Decisions (conditions/scope)", "Action table (item/owner/deadline/status)",
+               "Open issues and next meeting"],
+    },
+    "weekly": {
+        "zh": ["周期与本周目标", "已完成（结果/数据）", "进行中与里程碑",
+               "风险、阻塞与补救", "下周计划（目标/优先级）", "需协调与待决策"],
+        "en": ["Period and weekly goals", "Completed (outcomes/data)", "In progress and milestones",
+               "Risks, blockers and recovery", "Next week's plan (goals/priorities)",
+               "Coordination and decisions needed"],
+    },
+    "notice": {
+        "zh": ["标题（文种+事由）", "主送对象", "事由与依据", "具体安排（时间/地点/流程）",
+               "执行要求与截止", "联系人与落款日期"],
+        "en": ["Title (document type and subject)", "Recipients", "Subject and basis",
+               "Arrangements (time/place/process)", "Requirements and deadlines",
+               "Contact and sign-off date"],
+    },
+    "report": {
+        "zh": ["结论先行（一句话判断）", "目标与范围", "关键结果与数据", "问题与原因",
+               "方案与建议", "需决策事项与资源"],
+        "en": ["Conclusion first (one-sentence judgement)", "Goal and scope", "Key results and data",
+               "Problems and causes", "Options and recommendation", "Decisions and resources required"],
+    },
+    "presentation": {
+        "zh": ["封面与总论点", "背景与目标", "关键结论", "论据与数据", "方案/计划",
+               "行动与请求", "附录与数据来源"],
+        "en": ["Cover and thesis", "Context and goals", "Key conclusions", "Evidence and data",
+               "Options/plan", "Actions and asks", "Appendix and data sources"],
+    },
+}
+
+TEMPLATES["office"] = OFFICE_TEMPLATES["general"]
+OUTLINES["office"] = OFFICE_OUTLINES["general"]
+
 MODE_HINTS = {
     "struct": {
         "zh": "输出必须采用分节结构，每节使用二级标题，禁止大段无结构文字。",
